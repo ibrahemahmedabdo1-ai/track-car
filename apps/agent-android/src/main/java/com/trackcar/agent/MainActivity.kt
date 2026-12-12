@@ -21,8 +21,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.*
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 
 class MainActivity : ComponentActivity() {
@@ -128,21 +132,58 @@ private fun AgentScreen(
     var consent by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Not enrolled. Request a pairing code from your fleet administrator.") }
     MaterialTheme(colorScheme = androidx.compose.material3.darkColorScheme(primary = Color(0xFF38C7D8), background = Color(0xFF0B1424))) {
-        Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF0B1424)) {
-            Column(modifier = Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text("TRACK CAR", color = Color(0xFF38C7D8))
-                Text("Vehicle Agent", color = Color.White, style = MaterialTheme.typography.headlineMedium)
-                Text("Secure vehicle enrollment and GPS sync", color = Color(0xFFB7C7DA))
-                TextField(value = code, onValueChange = { code = it }, label = { Text("Fleet pairing code") }, singleLine = true)
-                androidx.compose.foundation.layout.Row {
-                    Checkbox(checked = consent, onCheckedChange = { consent = it })
-                    Text("I authorize this company vehicle device to share its location with the fleet administrator.", color = Color(0xFFB7C7DA))
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF0B1424)) {
+                Column(modifier = Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Text("TRACK CAR", color = Color(0xFF38C7D8),
+                        style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Ltr))
+                    Text("Vehicle Agent", color = Color.White,
+                        style = MaterialTheme.typography.headlineMedium.copy(textDirection = TextDirection.Ltr))
+                    Text("Secure vehicle enrollment and GPS sync", color = Color(0xFFB7C7DA),
+                        style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Ltr))
+                    TextField(
+                        value = code,
+                        onValueChange = { code = it },
+                        label = {
+                            Text("Fleet pairing code",
+                                style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr))
+                        },
+                        singleLine = true
+                    )
+                    androidx.compose.foundation.layout.Row {
+                        Checkbox(checked = consent, onCheckedChange = { consent = it })
+                        Text(
+                            "I authorize this company vehicle device to share its location with the fleet administrator.",
+                            color = Color(0xFFB7C7DA),
+                            style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Ltr)
+                        )
+                    }
+                    Button(onClick = {
+                        if (consent) onEnroll(code) { status = it }
+                        else status = "Please confirm the vehicle location notice first."
+                    }) {
+                        Text("Enroll vehicle and start",
+                            style = MaterialTheme.typography.labelLarge.copy(textDirection = TextDirection.Ltr))
+                    }
+                    Button(onClick = onEnableAutoStart) {
+                        Text("Allow background restart",
+                            style = MaterialTheme.typography.labelLarge.copy(textDirection = TextDirection.Ltr))
+                    }
+                    Button(onClick = onStop) {
+                        Text("Stop location service",
+                            style = MaterialTheme.typography.labelLarge.copy(textDirection = TextDirection.Ltr))
+                    }
+                    Text(
+                        status,
+                        color = if (status.contains("failed") || status.contains("required")) Color(0xFFFF9A9A) else Color(0xFF9BE4D1),
+                        style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Ltr)
+                    )
+                    Text(
+                        "While tracking is active, Android displays a location-service notification. Some vehicle head units may restrict automatic restart.",
+                        color = Color(0xFF8299B2),
+                        style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr)
+                    )
                 }
-                Button(onClick = { if (consent) onEnroll(code) { status = it } else status = "Please confirm the vehicle location notice first." }) { Text("Enroll vehicle and start") }
-                Button(onClick = onEnableAutoStart) { Text("Allow background restart") }
-                Button(onClick = onStop) { Text("Stop location service") }
-                Text(status, color = if (status.contains("failed") || status.contains("required")) Color(0xFFFF9A9A) else Color(0xFF9BE4D1))
-                Text("While tracking is active, Android displays a location-service notification. Some vehicle head units may restrict automatic restart.", color = Color(0xFF8299B2))
             }
         }
     }
