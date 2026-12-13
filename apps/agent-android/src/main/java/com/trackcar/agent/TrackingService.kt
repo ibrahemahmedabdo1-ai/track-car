@@ -20,6 +20,13 @@ import android.os.Handler
 class TrackingService : Service(), LocationListener {
     private lateinit var locationManager: LocationManager
     private val commandHandler = Handler(Looper.getMainLooper())
+    private val heartbeatPoll = object : Runnable {
+        override fun run() {
+            DeviceApi.heartbeat(this@TrackingService)
+            commandHandler.postDelayed(this, 60_000L)
+        }
+    }
+
     private val commandPoll = object : Runnable {
         override fun run() {
             DeviceApi.pollCommands(this@TrackingService) { commands, _ ->
@@ -45,7 +52,9 @@ class TrackingService : Service(), LocationListener {
         DeviceApi.heartbeat(this)
         beginLocationUpdates()
         commandHandler.removeCallbacks(commandPoll)
+        commandHandler.removeCallbacks(heartbeatPoll)
         commandHandler.post(commandPoll)
+        commandHandler.post(heartbeatPoll)
         return START_STICKY
     }
 
@@ -125,6 +134,7 @@ class TrackingService : Service(), LocationListener {
 
     override fun onDestroy() {
         commandHandler.removeCallbacks(commandPoll)
+        commandHandler.removeCallbacks(heartbeatPoll)
         try { locationManager.removeUpdates(this) } catch (_: Exception) { }
         super.onDestroy()
     }
