@@ -64,17 +64,19 @@ class TrackingService : Service(), LocationListener {
         if (id.isBlank()) return
         when (command.optString("command_type")) {
             "request_location_sync" -> {
-                DeviceApi.acknowledgeCommand(this, id, "acknowledged", org.json.JSONObject())
-                DeviceApi.requestLocationSync(this) { ok, message ->
-                    DeviceApi.acknowledgeCommand(this, id, if (ok) "completed" else "failed",
-                        org.json.JSONObject().put("message", message))
+                DeviceApi.acknowledgeCommand(this, id, "acknowledged", org.json.JSONObject()) { accepted, _ ->
+                    if (accepted) DeviceApi.requestLocationSync(this) { ok, message ->
+                        DeviceApi.acknowledgeCommand(this, id, if (ok) "completed" else "failed",
+                            org.json.JSONObject().put("message", message))
+                    }
                 }
             }
             "request_diagnostics" -> {
-                DeviceApi.acknowledgeCommand(this, id, "acknowledged", org.json.JSONObject())
-                DeviceApi.sendDiagnostics(this) { ok, message ->
-                    DeviceApi.acknowledgeCommand(this, id, if (ok) "completed" else "failed",
-                        org.json.JSONObject().put("message", message))
+                DeviceApi.acknowledgeCommand(this, id, "acknowledged", org.json.JSONObject()) { accepted, _ ->
+                    if (accepted) DeviceApi.sendDiagnostics(this) { ok, message ->
+                        DeviceApi.acknowledgeCommand(this, id, if (ok) "completed" else "failed",
+                            org.json.JSONObject().put("message", message))
+                    }
                 }
             }
             "refresh_config" -> DeviceApi.acknowledgeCommand(this, id, "failed",
