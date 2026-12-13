@@ -39,30 +39,39 @@ The Root indicator is deliberately labelled as a heuristic. A missing su/Magisk 
 
 ## Known Android boundaries
 
-- An ordinary website or application cannot silently install its own APK.
+- An ordinary website or application cannot silently install its own APK. Android's package installer and user-controlled unknown-app install permission remain in the flow.
 - The app cannot grant itself runtime, background-location, notification, accessibility, Device Owner, or Root privileges.
 - Android 11+ requires the user to grant background location through system settings.
 - Foreground GPS collection must remain visible through Android's foreground-service notification.
 - Battery restrictions and reboot behavior vary by manufacturer and vehicle head unit.
-- The link can automate app routing and data entry, but it cannot replace the package-installer confirmation or protected permission approvals.
+- A web link can automate validation, device routing, and token handoff, but cannot replace protected Android installation and permission approvals.
+- Fully managed / Device Owner provisioning is a separate setup path for eligible company-owned devices. It is not activated by simply opening an ordinary web URL, and must be evaluated per device/OEM before adoption.
+
+## Android App Links
+
+The unified Android manifest now declares HTTPS installation-link handling for:
+- `fleet.otpprovider.com/install/<token>`
+- `track-car-platform-git-main-otpprovider.vercel.app/install/<token>`
+
+This declaration alone does not prove Android will automatically open the app. Before relying on verified App Links, host a valid `/.well-known/assetlinks.json` on each domain containing the exact Android package name (`com.trackcar.app`) and SHA-256 fingerprint of the official release signing certificate. The release signing key is not yet configured, so App Link verification and automatic browser-to-app handoff remain unverified. Until then, the web install page must retain a clear manual **Open Track Car** fallback.
 
 ## Acceptance checks before deployment
 
 1. Build the unified APK on this branch.
-2. Test a cold-start trackcar://install/<token> deep link and verify it opens Vehicle Agent directly.
-3. Test a valid, revoked, expired, and malformed invitation.
-4. Verify enrollment is rejected without the explicit consent checkbox.
-5. Test Android 10, Android 11+, and Android 13+ permission flows.
-6. Verify the database stores the actual reported capabilities rather than hardcoded true values.
-7. Confirm GPS notification, stop action, reboot behavior, and two separate devices using one invitation.
-8. Review the database migration state before any deployment. Do not apply migrations to production as part of this branch-only change.
+2. Test a cold-start `trackcar://install/<token>` deep link and verify it opens Vehicle Agent directly.
+3. Configure Digital Asset Links only after the official release signing certificate is available; verify both HTTPS domains on a physical Android device.
+4. Test a valid, revoked, expired, and malformed invitation.
+5. Verify enrollment is rejected without the explicit consent checkbox.
+6. Test Android 10, Android 11+, and Android 13+ permission flows.
+7. Verify the database stores the actual reported capabilities rather than hardcoded true values.
+8. Confirm GPS notification, stop action, reboot behavior, and two separate devices using one invitation.
+9. Review the database migration state before any deployment. Do not apply migrations to production as part of this branch-only change.
 
 ## Release status
 
 Manual Android workflow runs on this feature branch upload a branch-specific Actions artifact only; the shared latest-test GitHub Release is published only from main. This prevents feature-branch validation from replacing the APK currently used by testers.
 
 This branch contains source changes only. It has not been deployed, merged into main, or installed on a physical device. A successful CI build and real-device acceptance tests are required before release.
-
 
 ## Fleet Admin Console v1
 
@@ -76,23 +85,15 @@ The Arabic RTL web console at `/` provides:
 
 The console does not expose remote-control commands that the current Android Agent does not yet poll or execute.
 
-## Custom domain setup
+## Custom domain status
 
-The Vercel project `track-car-platform` has `fleet.otpprovider.com` assigned. Vercel reports the domain as pending verification. The Namecheap zone is externally hosted and currently uses Namecheap nameservers.
+The feature branch targets `fleet.otpprovider.com`. DNS and Vercel domain verification were reported successful in the latest domain check. This does not mean the feature branch is deployed to that hostname. Keep production routing unchanged until the feature branch has passed build, signed-APK, App Link, and physical-device acceptance checks.
 
-Add these records in Namecheap without changing existing MX, SPF, DKIM or other records:
-
-| Type | Host | Value |
-| --- | --- | --- |
-| TXT | `_vercel` | `vc-domain-verify=fleet.otpprovider.com,44873d5d7b495636a59c` |
-| CNAME | `fleet` | `43b8ff2ee0b7d691.vercel-dns-017.com` |
-
-After DNS propagation, verify `fleet.otpprovider.com` in Vercel and confirm its HTTPS certificate is ready. The application must be deployed to the production target before the custom domain serves the updated admin console. A custom domain improves branding and link continuity but cannot guarantee that a link will never be blocked by browsers, carriers, or security filters.
+A custom domain improves branding and link continuity but cannot guarantee that a link will never be blocked by browsers, carriers, or security filters.
 
 ## Preview and release status
 
-- Web build workflow passed for the feature branch.
-- Vercel preview deployment is READY.
+- Web build workflow passed for the feature branch before the latest manifest-only change.
+- Vercel preview deployment was READY for the earlier feature-branch commit; the latest commit still requires a fresh build/deployment check.
 - Production branch and production database were not changed.
-- The custom domain is attached but still awaits Namecheap DNS verification.
-- The PR remains open and unmerged pending DNS verification and production-release approval.
+- The PR remains open and unmerged.
