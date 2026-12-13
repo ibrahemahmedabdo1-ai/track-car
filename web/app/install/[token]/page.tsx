@@ -1,7 +1,7 @@
 "use client";
 import { use, useEffect, useState } from "react";
 
-const APK_URL = "https://github.com/ibrahemahmedabdo1-ai/track-car/releases/download/track-car-android-test-5f767cba36b7fe1fe6a658678a1c315b319e46f5/TrackCar.apk";
+const APK_URL = "https://github.com/ibrahemahmedabdo1-ai/track-car/releases/download/track-car-android-test-b1655e2643b4c3b0593eadf246a983135869fc2a/TrackCar.apk";
 
 export default function InstallPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = use(params);
