@@ -97,3 +97,11 @@ A custom domain improves branding and link continuity but cannot guarantee that 
 - Vercel preview deployment was READY for the earlier feature-branch commit; the latest commit still requires a fresh build/deployment check.
 - Production branch and production database were not changed.
 - The PR remains open and unmerged.
+
+## Isolated feature-branch test environment
+
+- The feature branch's Vercel Preview environment has a branch-scoped `TRACKCAR_DATABASE_URL` pointing to Neon branch `track-car-dev-bootstrap`; Production variables and production database were not changed.
+- The selected Neon branch was checked before use: `devices`, `locations`, and `pairing_invites` each had zero rows. It is separate from the default production branch. A single-use QA invitation was created there with a 24-hour expiry for the Infinix X669C test.
+- The Android Agent API base URL in this feature APK points to the stable Vercel feature-branch preview alias, never the production alias.
+- The feature APK is published as a commit-specific GitHub prerelease; the installer page points to the matching test APK tag, not the production/latest release.
+- The test database branch includes a small pre-existing admin-user table from its historical bootstrap snapshot; do not use it for real fleet data. It is only for controlled QA. Do not promote this branch to production.
