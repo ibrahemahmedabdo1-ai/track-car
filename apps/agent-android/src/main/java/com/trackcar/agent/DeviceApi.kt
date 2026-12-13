@@ -44,7 +44,7 @@ object DeviceApi {
                     put("coarse_location", coarseGranted)
                     put("background_location", backgroundGranted)
                     put("notifications", notificationsGranted)
-                    put("battery_optimization_exempt", powerManager.isIgnoringBatteryOptimizations(context.packageName))
+                    put("battery_optimization_exempt", Build.VERSION.SDK_INT >= 23 && powerManager.isIgnoringBatteryOptimizations(context.packageName))
                     put("root_indicators", JSONArray(rootIndicators))
                     put("root_check", "read_only_file_indicators_not_conclusive")
                 }
