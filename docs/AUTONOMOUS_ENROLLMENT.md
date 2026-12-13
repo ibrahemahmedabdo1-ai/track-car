@@ -59,4 +59,6 @@ The Root indicator is deliberately labelled as a heuristic. A missing su/Magisk 
 
 ## Release status
 
+Manual Android workflow runs on this feature branch upload a branch-specific Actions artifact only; the shared latest-test GitHub Release is published only from main. This prevents feature-branch validation from replacing the APK currently used by testers.
+
 This branch contains source changes only. It has not been deployed, merged into main, or installed on a physical device. A successful CI build and real-device acceptance tests are required before release.
