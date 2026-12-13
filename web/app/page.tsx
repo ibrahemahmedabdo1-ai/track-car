@@ -3,11 +3,15 @@
 import { useMemo, useState } from "react";
 
 type Device = {
-  id: string; label: string; device_code: string; manufacturer: string | null; model: string | null;
+  id: string; label: string; device_code: string; vehicle_id: string | null; manufacturer: string | null; model: string | null;
   android_release: string | null; sdk_int: number | null; security_patch: string | null;
   root_state: string | null; enrollment_state: string | null; capabilities: Record<string, unknown> | null;
   agent_version: string | null; status: string; connection_state: string; last_seen_at: string | null;
   last_lat: number | null; last_lng: number | null; plate_number: string | null;
+};
+type Vehicle = {
+  id: string; plate_number: string; label: string | null; driver_name: string | null;
+  active: boolean; device_count: number;
 };
 type DeviceCommand = {
   id: string; command_type: string; status: string; requested_at: string; delivered_at: string | null;
@@ -28,6 +32,10 @@ export default function Home() {
   const [devices, setDevices] = useState<Device[]>([]);
   const [links, setLinks] = useState<InstallLink[]>([]);
   const [commands, setCommands] = useState<DeviceCommand[]>([]);
+  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+  const [vehiclePlate, setVehiclePlate] = useState("");
+  const [vehicleLabel, setVehicleLabel] = useState("");
+  const [driverName, setDriverName] = useState("");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
   const [notice, setNotice] = useState("");
@@ -51,12 +59,32 @@ export default function Home() {
     if (!key) return;
     setBusy(true); setNotice("");
     try {
-      const [fleet, inviteList, commandList] = await Promise.all([api("/api/admin/devices"), api("/api/admin/install-links"), api("/api/admin/commands")]);
-      setDevices(fleet.devices || []); setLinks(inviteList.links || []); setCommands(commandList.commands || []); setLoaded(true);
+      const [fleet, inviteList, commandList, vehicleList] = await Promise.all([api("/api/admin/devices"), api("/api/admin/install-links"), api("/api/admin/commands"), api("/api/admin/vehicles")]);
+      setDevices(fleet.devices || []); setLinks(inviteList.links || []); setCommands(commandList.commands || []); setVehicles(vehicleList.vehicles || []); setLoaded(true);
       setNotice("تم تحديث بيانات الأسطول وروابط التسجيل.");
     } catch (e) { setNotice(e instanceof Error ? e.message : "تعذر تحميل البيانات"); }
     finally { setBusy(false); }
   }
+  async function createVehicle() {
+    if (!vehiclePlate.trim()) { setNotice("أدخل رقم لوحة المركبة أولًا."); return; }
+    setBusy(true); setNotice("");
+    try {
+      await api("/api/admin/vehicles", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ plate_number: vehiclePlate, label: vehicleLabel, driver_name: driverName }) });
+      setVehiclePlate(""); setVehicleLabel(""); setDriverName("");
+      await refresh(); setNotice("تم تسجيل المركبة.");
+    } catch (e) { setNotice(e instanceof Error ? e.message : "تعذر تسجيل المركبة"); }
+    finally { setBusy(false); }
+  }
+
+  async function assignVehicle(device: Device, vehicleId: string) {
+    setBusy(true); setNotice("");
+    try {
+      await api("/api/admin/devices/" + device.id, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "assign_vehicle", vehicle_id: vehicleId || null }) });
+      await refresh(); setNotice("تم تحديث ربط الجهاز بالمركبة.");
+    } catch (e) { setNotice(e instanceof Error ? e.message : "تعذر ربط المركبة"); }
+    finally { setBusy(false); }
+  }
+
   async function createLink() {
     setBusy(true); setNotice("");
     try {
@@ -115,6 +143,18 @@ export default function Home() {
     </section>
 
     <section className="panel section">
+      <div className="section-head"><div><h2>إدارة المركبات</h2><p className="muted small">سجّل بيانات المركبة ثم اربط بها جهاز التتبع المسجل.</p></div><span className="tag">{vehicles.length} مركبة</span></div>
+      <div className="row">
+        <input className="field" value={vehiclePlate} onChange={e=>setVehiclePlate(e.target.value)} placeholder="رقم اللوحة *"/>
+        <input className="field grow" value={vehicleLabel} onChange={e=>setVehicleLabel(e.target.value)} placeholder="اسم أو وصف المركبة"/>
+        <input className="field grow" value={driverName} onChange={e=>setDriverName(e.target.value)} placeholder="اسم السائق (اختياري)"/>
+        <button className="btn" disabled={!key || busy || !vehiclePlate.trim()} onClick={createVehicle}>تسجيل المركبة</button>
+      </div>
+      <div className="table-wrap"><table className="table"><thead><tr><th>اللوحة</th><th>الوصف</th><th>السائق</th><th>الأجهزة المرتبطة</th></tr></thead><tbody>{vehicles.map(v=><tr key={v.id}><td><b>{v.plate_number}</b></td><td>{v.label || "—"}</td><td>{v.driver_name || "—"}</td><td>{v.device_count}</td></tr>)}</tbody></table></div>
+      {loaded && vehicles.length === 0 && <p className="muted">لم يتم تسجيل مركبات بعد.</p>}
+    </section>
+
+    <section className="panel section">
       <div className="section-head"><div><h2>إنشاء رابط تسجيل مركبة</h2><p className="muted small">الرابط يُنشأ من نفس الدومين الذي تستخدمه لفتح لوحة الإدارة.</p></div><span className="tag">متعدد الأجهزة</span></div>
       <div className="row"><input className="field grow" value={fleetLabel} onChange={e=>setFleetLabel(e.target.value)} placeholder="اسم الشركة أو الأسطول أو المركبة (اختياري)"/><button className="btn" disabled={!key || busy} onClick={createLink}>إنشاء رابط جديد</button></div>
       {createdUrl && <div className="created-link"><div className="muted small">رابط التسجيل الذي تم إنشاؤه</div><code dir="ltr">{createdUrl}</code><div className="row"><button className="btn secondary" onClick={()=>navigator.clipboard.writeText(createdUrl).then(()=>setNotice("تم نسخ الرابط."))}>نسخ الرابط</button><button className="btn secondary" disabled={busy} onClick={()=>revokeLink(createdId)}>إلغاء هذا الرابط</button></div></div>}
@@ -137,7 +177,7 @@ export default function Home() {
         <td>{d.root_state === "possible" ? "مؤشر محتمل" : d.root_state === "not_detected" ? "غير مكتشف" : "غير معروف"}</td>
         <td>{fmt(d.last_seen_at)}</td>
         <td>{d.last_lat != null && d.last_lng != null ? <a className="link" target="_blank" rel="noreferrer" href={"https://maps.google.com/?q="+d.last_lat+","+d.last_lng}>فتح الخريطة</a> : "لا يوجد موقع"}</td>
-        <td><div className="actions"><button className="btn secondary mini" disabled={busy || d.connection_state==="revoked"} onClick={()=>sendCommand(d,"request_location_sync")}>تحديث الموقع</button><button className="btn secondary mini" disabled={busy || d.connection_state==="revoked"} onClick={()=>sendCommand(d,"request_diagnostics")}>فحص الجهاز</button><button className="btn danger-btn mini" disabled={busy || d.connection_state==="revoked"} onClick={()=>revokeDevice(d)}>إلغاء الاعتماد</button></div></td>
+        <td><div className="actions"><select className="field vehicle-select" value={d.vehicle_id || ""} disabled={busy || d.connection_state==="revoked"} onChange={e=>assignVehicle(d,e.target.value)}><option value="">بدون ربط مركبة</option>{vehicles.filter(v=>v.active).map(v=><option key={v.id} value={v.id}>{v.plate_number}{v.label ? " · "+v.label : ""}</option>)}</select><button className="btn secondary mini" disabled={busy || d.connection_state==="revoked"} onClick={()=>sendCommand(d,"request_location_sync")}>تحديث الموقع</button><button className="btn secondary mini" disabled={busy || d.connection_state==="revoked"} onClick={()=>sendCommand(d,"request_diagnostics")}>فحص الجهاز</button><button className="btn danger-btn mini" disabled={busy || d.connection_state==="revoked"} onClick={()=>revokeDevice(d)}>إلغاء الاعتماد</button></div></td>
       </tr>)}</tbody></table></div>
       {loaded && visibleDevices.length === 0 && <p className="muted">لا توجد أجهزة مطابقة للبحث.</p>}
       <p className="muted small">إلغاء الاعتماد يمنع رمز الجهاز من الاتصال بالخادم مع الاحتفاظ بسجل الجهاز. لا تتضمن لوحة الإدارة تحكمًا خفيًا أو صلاحيات تتجاوز Android.</p>
