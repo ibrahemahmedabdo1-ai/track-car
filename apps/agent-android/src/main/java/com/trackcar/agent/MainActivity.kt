@@ -54,6 +54,7 @@ class MainActivity : ComponentActivity() {
             else statusCallback?.invoke("Background location was not enabled. Enrollment is paused; you can retry after enabling it in Android settings.")
         } else {
             statusCallback?.invoke(if (granted) "Background location permission enabled." else "Background location permission was not granted.")
+            if (granted && prefs.getBoolean("auto_start", false)) startTrackingService()
         }
     }
 
@@ -74,11 +75,12 @@ class MainActivity : ComponentActivity() {
                     if (pendingPairingCode.length < 20) update("Enter a valid pairing code from the fleet administrator.")
                     else requestTrackingPermissions()
                 },
-                onEnableAutoStart = { requestBackgroundPermission() },
-                onStop = {
+                onEnableAutoStart = { update -> statusCallback = update; requestBackgroundPermission() },
+                onStop = { update ->
+                    statusCallback = update
                     getSharedPreferences("trackcar_agent", MODE_PRIVATE).edit().putBoolean("auto_start", false).apply()
                     stopService(Intent(this, TrackingService::class.java))
-                    statusCallback?.invoke("Location service stopped.")
+                    update("Location service stopped.")
                 }
             )
         }
@@ -171,8 +173,8 @@ private fun AgentScreen(
     initialDeviceCode: String = "",
     isInviteLink: Boolean = false,
     onEnroll: (String, (String) -> Unit, (String) -> Unit) -> Unit,
-    onEnableAutoStart: () -> Unit,
-    onStop: () -> Unit
+    onEnableAutoStart: ((String) -> Unit) -> Unit,
+    onStop: ((String) -> Unit) -> Unit
 ) {
     var code by remember { mutableStateOf(initialPairingCode) }
     var status by remember { mutableStateOf("Ready to validate the secure fleet invitation.") }
@@ -211,11 +213,11 @@ private fun AgentScreen(
                         Text("I authorize location sharing — continue",
                             style = MaterialTheme.typography.labelLarge.copy(textDirection = TextDirection.Ltr))
                     }
-                    Button(onClick = onEnableAutoStart) {
+                    Button(onClick = { onEnableAutoStart { status = it } }) {
                         Text("Start / review automatic tracking",
                             style = MaterialTheme.typography.labelLarge.copy(textDirection = TextDirection.Ltr))
                     }
-                    Button(onClick = onStop) {
+                    Button(onClick = { onStop { status = it } }) {
                         Text("Stop location service",
                             style = MaterialTheme.typography.labelLarge.copy(textDirection = TextDirection.Ltr))
                     }
