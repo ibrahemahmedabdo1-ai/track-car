@@ -1,24 +1,140 @@
 "use client";
-import { useState } from "react";
-type Device = {id:string;label:string;device_code:string;manufacturer:string|null;model:string|null;status:string;last_seen_at:string|null;last_lat:number|null;last_lng:number|null;plate_number:string|null};
-type InstallLink = {id:string;label:string|null;created_at:string;revoked_at:string|null;expires_at:string|null;max_uses:number|null;enrolled_devices:number};
-export default function Home(){
- const [key,setKey]=useState(""); const [code,setCode]=useState(""); const [inviteId,setInviteId]=useState(""); const [vehicleLabel,setVehicleLabel]=useState(""); const [devices,setDevices]=useState<Device[]>([]); const [links,setLinks]=useState<InstallLink[]>([]);
- const [notice,setNotice]=useState(""); const [loading,setLoading]=useState(false);
- async function loadLinks(adminKey=key){const r=await fetch("/api/admin/install-links",{headers:{"x-admin-key":adminKey},cache:"no-store"});const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not load installation links");setLinks(d.links||[])}
- async function load(){setLoading(true);setNotice("");try{const [deviceResponse]=await Promise.all([fetch("/api/admin/devices",{headers:{"x-admin-key":key},cache:"no-store"}),loadLinks()]);const d=await deviceResponse.json();if(!deviceResponse.ok)throw new Error(d.error||"Could not load devices");setDevices(d.devices||[]);setNotice("Fleet and installation links loaded.")}catch(e){setNotice(e instanceof Error?e.message:"Request failed")}finally{setLoading(false)}}
- async function invite(){setLoading(true);setNotice("");try{const r=await fetch("/api/admin/install-links",{method:"POST",headers:{"content-type":"application/json","x-admin-key":key},body:JSON.stringify({label:vehicleLabel.trim()||"Fleet vehicle installation"})});const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not create install link");setCode(d.install_url);setInviteId(d.invite_id);await loadLinks();setNotice("Reusable installation link created. No automatic expiry; it can enroll multiple separate devices until you revoke it.")}catch(e){setNotice(e instanceof Error?e.message:"Request failed")}finally{setLoading(false)}}
- async function revoke(id:string){if(!id)return;if(!window.confirm("Revoke this installation link? Existing enrolled devices will remain active."))return;setLoading(true);setNotice("");try{const r=await fetch("/api/admin/install-links",{method:"DELETE",headers:{"content-type":"application/json","x-admin-key":key},body:JSON.stringify({invite_id:id})});const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not revoke link");if(id===inviteId){setCode("");setInviteId("")}await loadLinks();setNotice("Installation link revoked. Already enrolled devices remain registered.")}catch(e){setNotice(e instanceof Error?e.message:"Request failed")}finally{setLoading(false)}}
- return <main className="shell"><header className="top"><div><div className="brand">TRACK CAR</div><h1>Fleet Control Center</h1><div className="muted">Device enrollment · GPS status · Fleet health</div></div><span className="tag">Production platform</span></header>
- <section className="grid"><div className="panel"><h2>Administrator access</h2><p className="muted small">Enter the server-side administrator key. It is sent only to protected API routes and is not stored by this page.</p><input className="field" type="password" value={key} onChange={e=>setKey(e.target.value)} placeholder="Admin key"/><input className="field" value={vehicleLabel} onChange={e=>setVehicleLabel(e.target.value)} placeholder="Fleet / company label (optional)"/><div className="row"><button className="btn" disabled={!key||loading} onClick={load}>Load fleet</button><button className="btn secondary" disabled={!key||loading} onClick={invite}>Create reusable install link</button></div>{code&&<div className="panel" style={{marginTop:14}}><div className="muted small">Reusable installation link · no expiry · multiple devices</div><div className="stat">{code}</div><div className="row"><button className="btn secondary" onClick={()=>navigator.clipboard.writeText(code)}>Copy link</button><button className="btn secondary" disabled={loading} onClick={()=>revoke(inviteId)}>Revoke link</button></div><p className="muted small">Save this link securely. For security, its full URL is shown only when created; Admin can still revoke it later from the list below.</p></div>}</div>
- <div className="panel"><h2>Fleet overview</h2><div className="stat">{devices.length}</div><div className="muted">Registered devices returned by the database</div><p className="muted small">Online status is based on authenticated device heartbeats. Locations appear only after a vehicle device has enrolled and granted location permission.</p></div></section>
- {notice&&<p className={notice.includes("created")||notice.includes("loaded")||notice.includes("revoked")? "success":"error"}>{notice}</p>}
- <section className="panel" style={{marginTop:18}}><div className="row"><h2 style={{marginRight:"auto"}}>Installation links</h2><button className="btn secondary" disabled={!key||loading} onClick={()=>loadLinks()}>Refresh links</button></div>
- <div style={{overflowX:"auto"}}><table className="table"><thead><tr><th>Fleet / label</th><th>Created</th><th>Enrolled devices</th><th>Link status</th><th>Action</th></tr></thead><tbody>{links.map(link=><tr key={link.id}><td><b>{link.label||"Fleet installation"}</b><div className="muted small">{link.id}</div></td><td>{new Date(link.created_at).toLocaleString()}</td><td>{link.enrolled_devices}</td><td><span className="tag">{link.revoked_at?"Revoked":"Active · no expiry"}</span></td><td>{link.revoked_at?"—":<button className="btn secondary" disabled={loading} onClick={()=>revoke(link.id)}>Revoke</button>}</td></tr>)}</tbody></table></div>
- {links.length===0&&<p className="muted">No installation links loaded yet.</p>}
- <p className="muted small">The same active link can enroll multiple separate devices. Revoking it blocks future enrollments only; existing devices remain registered. The original URL is not recoverable after creation because only its hash is stored.</p></section>
- <section className="panel" style={{marginTop:18}}><div className="row"><h2 style={{marginRight:"auto"}}>Registered devices</h2><button className="btn secondary" disabled={!key||loading} onClick={load}>Refresh</button></div>
- <div style={{overflowX:"auto"}}><table className="table"><thead><tr><th>Device</th><th>Vehicle</th><th>Status</th><th>Last seen</th><th>Last location</th></tr></thead><tbody>{devices.map(d=><tr key={d.id}><td><b>{d.label}</b><div className="muted small">{d.manufacturer||"Android"} {d.model||""} · {d.device_code}</div></td><td>{d.plate_number||"Not assigned"}</td><td><span className="tag">{d.status}</span></td><td>{d.last_seen_at?new Date(d.last_seen_at).toLocaleString():"Never"}</td><td>{d.last_lat!=null&&d.last_lng!=null?<a className="link" target="_blank" rel="noreferrer" href={"https://maps.google.com/?q="+d.last_lat+","+d.last_lng}>Open map</a>:"No GPS data"}</td></tr>)}</tbody></table></div>
- {devices.length===0&&<p className="muted">No devices loaded yet. Enter the admin key and select Load fleet.</p>}</section>
- <p className="muted small" style={{marginTop:24}}>Track Car records device enrollment and location consent. Location collection runs only while authorized tracking is enabled on the vehicle device.</p></main>
+
+import { useMemo, useState } from "react";
+
+type Device = {
+  id: string; label: string; device_code: string; manufacturer: string | null; model: string | null;
+  android_release: string | null; sdk_int: number | null; security_patch: string | null;
+  root_state: string | null; enrollment_state: string | null; capabilities: Record<string, unknown> | null;
+  agent_version: string | null; status: string; connection_state: string; last_seen_at: string | null;
+  last_lat: number | null; last_lng: number | null; plate_number: string | null;
+};
+type InstallLink = {
+  id: string; label: string | null; created_at: string; revoked_at: string | null;
+  expires_at: string | null; max_uses: number | null; enrolled_devices: number;
+};
+const fmt = (v: string | null) => v ? new Date(v).toLocaleString() : "—";
+
+export default function Home() {
+  const [key, setKey] = useState("");
+  const [fleetLabel, setFleetLabel] = useState("");
+  const [createdUrl, setCreatedUrl] = useState("");
+  const [createdId, setCreatedId] = useState("");
+  const [devices, setDevices] = useState<Device[]>([]);
+  const [links, setLinks] = useState<InstallLink[]>([]);
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState("all");
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+
+  const visibleDevices = useMemo(() => devices.filter(d => {
+    const q = query.trim().toLowerCase();
+    const matches = !q || [d.label,d.device_code,d.manufacturer,d.model,d.plate_number].some(v => (v || "").toLowerCase().includes(q));
+    const state = filter === "all" || (filter === "online" ? d.connection_state === "online" : filter === "offline" ? d.connection_state === "offline" : filter === "revoked" ? d.connection_state === "revoked" : d.root_state === "possible");
+    return matches && state;
+  }), [devices, query, filter]);
+
+  async function api(path: string, init: RequestInit = {}) {
+    const response = await fetch(path, { ...init, headers: { "x-admin-key": key, ...(init.headers || {}) }, cache: "no-store" });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "Request failed");
+    return data;
+  }
+  async function refresh() {
+    if (!key) return;
+    setBusy(true); setNotice("");
+    try {
+      const [fleet, inviteList] = await Promise.all([api("/api/admin/devices"), api("/api/admin/install-links")]);
+      setDevices(fleet.devices || []); setLinks(inviteList.links || []); setLoaded(true);
+      setNotice("تم تحديث بيانات الأسطول وروابط التسجيل.");
+    } catch (e) { setNotice(e instanceof Error ? e.message : "تعذر تحميل البيانات"); }
+    finally { setBusy(false); }
+  }
+  async function createLink() {
+    setBusy(true); setNotice("");
+    try {
+      const data = await api("/api/admin/install-links", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ label: fleetLabel.trim() || "Fleet vehicle installation" }) });
+      setCreatedUrl(data.install_url); setCreatedId(data.invite_id); setFleetLabel("");
+      const list = await api("/api/admin/install-links"); setLinks(list.links || []);
+      setNotice("تم إنشاء رابط تسجيل جديد. الرابط صالح حتى تقوم بإلغائه.");
+    } catch (e) { setNotice(e instanceof Error ? e.message : "تعذر إنشاء الرابط"); }
+    finally { setBusy(false); }
+  }
+  async function revokeLink(id: string) {
+    if (!window.confirm("إلغاء رابط التسجيل؟ الأجهزة المسجلة بالفعل ستظل موجودة.")) return;
+    setBusy(true);
+    try { await api("/api/admin/install-links", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ invite_id: id }) }); if (id === createdId) { setCreatedUrl(""); setCreatedId(""); } await refresh(); setNotice("تم إلغاء الرابط. الأجهزة المسجلة لم تتأثر."); }
+    catch (e) { setNotice(e instanceof Error ? e.message : "تعذر إلغاء الرابط"); }
+    finally { setBusy(false); }
+  }
+  async function sendCommand(device: Device, command: string) {
+    const labels: Record<string,string> = { request_location_sync: "طلب تحديث الموقع", refresh_config: "تحديث إعدادات الجهاز", request_diagnostics: "طلب تشخيص الجهاز" };
+    if (!window.confirm("إرسال الأمر: " + labels[command] + " إلى " + device.label + "؟")) return;
+    setBusy(true);
+    try { await api("/api/admin/devices/" + device.id + "/commands", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ command }) }); setNotice("تم وضع الأمر في قائمة الانتظار. سيستلمه الجهاز عند اتصاله."); }
+    catch (e) { setNotice(e instanceof Error ? e.message : "تعذر إرسال الأمر"); }
+    finally { setBusy(false); }
+  }
+  async function revokeDevice(device: Device) {
+    if (!window.confirm("إلغاء اعتماد هذا الجهاز؟ سيتوقف قبول رمزه للاتصال، ولن يُحذف سجل الجهاز أو بياناته.")) return;
+    setBusy(true);
+    try { await api("/api/admin/devices/" + device.id, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "revoke" }) }); await refresh(); setNotice("تم إلغاء اعتماد الجهاز مع الاحتفاظ بسجله."); }
+    catch (e) { setNotice(e instanceof Error ? e.message : "تعذر إلغاء الجهاز"); }
+    finally { setBusy(false); }
+  }
+
+  const online = devices.filter(d => d.connection_state === "online").length;
+  const offline = devices.filter(d => d.connection_state === "offline").length;
+  const revoked = devices.filter(d => d.connection_state === "revoked").length;
+  const possibleRoot = devices.filter(d => d.root_state === "possible").length;
+
+  return <main className="shell">
+    <header className="top"><div><div className="brand">TRACK CAR / FLEET</div><h1>مركز إدارة الأسطول</h1><div className="muted">إدارة روابط التسجيل والأجهزة وحالة الاتصال والموقع</div></div><span className="tag">لوحة الإدارة</span></header>
+
+    <section className="panel access">
+      <div><h2>دخول المسؤول</h2><p className="muted small">مفتاح الإدارة محفوظ على الخادم فقط. لا تضعه في رابط أو ملف APK.</p></div>
+      <div className="row"><input className="field admin-key" type="password" value={key} onChange={e=>setKey(e.target.value)} placeholder="TRACKCAR_ADMIN_KEY"/><button className="btn" disabled={!key || busy} onClick={refresh}>{busy ? "جارٍ التحميل…" : "دخول / تحديث"}</button></div>
+    </section>
+
+    {notice && <div className={notice.includes("تعذر") || notice.includes("غير مصرح") ? "error notice" : "success notice"}>{notice}</div>}
+
+    <section className="stats">
+      <div className="panel stat-card"><span className="muted">إجمالي الأجهزة</span><strong>{devices.length}</strong><small>الأجهزة المسجلة</small></div>
+      <div className="panel stat-card"><span className="muted">متصل الآن</span><strong className="good">{online}</strong><small>نبضة خلال آخر 5 دقائق</small></div>
+      <div className="panel stat-card"><span className="muted">غير متصل</span><strong>{offline}</strong><small>لا توجد نبضة حديثة</small></div>
+      <div className="panel stat-card"><span className="muted">روابط فعالة</span><strong>{links.filter(x=>!x.revoked_at).length}</strong><small>قابلة للإلغاء</small></div>
+    </section>
+
+    <section className="panel section">
+      <div className="section-head"><div><h2>إنشاء رابط تسجيل مركبة</h2><p className="muted small">الرابط يُنشأ من نفس الدومين الذي تستخدمه لفتح لوحة الإدارة.</p></div><span className="tag">متعدد الأجهزة</span></div>
+      <div className="row"><input className="field grow" value={fleetLabel} onChange={e=>setFleetLabel(e.target.value)} placeholder="اسم الشركة أو الأسطول أو المركبة (اختياري)"/><button className="btn" disabled={!key || busy} onClick={createLink}>إنشاء رابط جديد</button></div>
+      {createdUrl && <div className="created-link"><div className="muted small">رابط التسجيل الذي تم إنشاؤه</div><code dir="ltr">{createdUrl}</code><div className="row"><button className="btn secondary" onClick={()=>navigator.clipboard.writeText(createdUrl).then(()=>setNotice("تم نسخ الرابط."))}>نسخ الرابط</button><button className="btn secondary" disabled={busy} onClick={()=>revokeLink(createdId)}>إلغاء هذا الرابط</button></div></div>}
+      <p className="muted small">كل جهاز يسجل بشكل مستقل ويحصل على رمز خاص. إلغاء الرابط يمنع تسجيل أجهزة جديدة، ولا يحذف الأجهزة المسجلة. الرابط لا يمنح صلاحيات Android تلقائيًا.</p>
+    </section>
+
+    <section className="panel section">
+      <div className="section-head"><div><h2>روابط التسجيل</h2><p className="muted small">إدارة الروابط النشطة والملغاة وعدد الأجهزة التي سجلت بكل رابط.</p></div><button className="btn secondary" disabled={!key || busy} onClick={refresh}>تحديث</button></div>
+      <div className="table-wrap"><table className="table"><thead><tr><th>الاسم</th><th>تاريخ الإنشاء</th><th>الأجهزة المسجلة</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody>{links.map(l=><tr key={l.id}><td><b>{l.label || "رابط أسطول"}</b><div className="muted tiny">{l.id}</div></td><td>{fmt(l.created_at)}</td><td>{l.enrolled_devices}</td><td><span className={l.revoked_at ? "pill danger" : "pill good"}>{l.revoked_at ? "ملغي" : "فعال"}</span></td><td>{l.revoked_at ? "—" : <button className="btn danger-btn" disabled={busy} onClick={()=>revokeLink(l.id)}>إلغاء</button>}</td></tr>)}</tbody></table></div>
+      {loaded && links.length === 0 && <p className="muted">لا توجد روابط تسجيل حتى الآن.</p>}
+    </section>
+
+    <section className="panel section">
+      <div className="section-head"><div><h2>الأجهزة والمركبات</h2><p className="muted small">حتى 500 جهاز، مع آخر موقع وبيانات النظام وحالة Root المبدئية.</p></div><span className="muted small">{visibleDevices.length} نتيجة</span></div>
+      <div className="filters"><input className="field search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="بحث بالاسم أو كود الجهاز أو اللوحة أو الموديل"/><select className="field filter" value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">كل الأجهزة</option><option value="online">متصل</option><option value="offline">غير متصل</option><option value="revoked">ملغي</option><option value="root">مؤشر Root محتمل</option></select></div>
+      <div className="table-wrap"><table className="table devices"><thead><tr><th>الجهاز / السيارة</th><th>الاتصال</th><th>Android</th><th>Root</th><th>آخر ظهور</th><th>الموقع</th><th>الإدارة</th></tr></thead><tbody>{visibleDevices.map(d=><tr key={d.id}>
+        <td><b>{d.label}</b><div className="muted tiny">{d.manufacturer || "Android"} {d.model || ""} · {d.device_code}</div><div className="muted tiny">{d.plate_number || "لم تُحدد لوحة"}</div></td>
+        <td><span className={d.connection_state === "online" ? "pill good" : d.connection_state === "revoked" ? "pill danger" : "pill"}>{d.connection_state === "online" ? "متصل" : d.connection_state === "revoked" ? "ملغي" : "غير متصل"}</span></td>
+        <td>{d.android_release || "—"} <span className="muted tiny">/ SDK {d.sdk_int ?? "—"}</span></td>
+        <td>{d.root_state === "possible" ? "مؤشر محتمل" : d.root_state === "not_detected" ? "غير مكتشف" : "غير معروف"}</td>
+        <td>{fmt(d.last_seen_at)}</td>
+        <td>{d.last_lat != null && d.last_lng != null ? <a className="link" target="_blank" rel="noreferrer" href={"https://maps.google.com/?q="+d.last_lat+","+d.last_lng}>فتح الخريطة</a> : "لا يوجد موقع"}</td>
+        <td><div className="actions"><button className="btn secondary mini" disabled={busy || d.connection_state==="revoked"} onClick={()=>sendCommand(d,"request_location_sync")}>طلب موقع</button><button className="btn secondary mini" disabled={busy || d.connection_state==="revoked"} onClick={()=>sendCommand(d,"request_diagnostics")}>تشخيص</button><button className="btn danger-btn mini" disabled={busy || d.connection_state==="revoked"} onClick={()=>revokeDevice(d)}>إلغاء الجهاز</button></div></td>
+      </tr>)}</tbody></table></div>
+      {loaded && visibleDevices.length === 0 && <p className="muted">لا توجد أجهزة مطابقة للبحث.</p>}
+      <p className="muted small">أوامر الإدارة تُضاف إلى قائمة انتظار وتنتهي بعد 10 دقائق. الجهاز يستلمها عند اتصاله. لا توفر هذه الأوامر تحكمًا خفيًا أو صلاحيات تتجاوز Android.</p>
+    </section>
+
+    <footer className="muted tiny footer">Track Car Fleet Control · سجل الأجهزة لا يُحذف عند إلغاء الاعتماد. يتم الاحتفاظ بسجل الأحداث للمراجعة والتدقيق.</footer>
+  </main>;
 }
