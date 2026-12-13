@@ -36,11 +36,17 @@ class MainActivity : ComponentActivity() {
     private val locationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { grants ->
-        if (grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+        val locationGranted = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
             grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true ||
             Build.VERSION.SDK_INT < 23
-        ) continueEnrollmentAfterForegroundPermission()
-        else statusCallback?.invoke("Location permission is required to enroll this vehicle.")
+        val notificationsGranted = Build.VERSION.SDK_INT < 33 ||
+            grants[Manifest.permission.POST_NOTIFICATIONS] == true ||
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        when {
+            !locationGranted -> statusCallback?.invoke("Location permission is required to enroll this vehicle.")
+            !notificationsGranted -> statusCallback?.invoke("Allow Track Car notifications so the active vehicle tracking service remains visible, then try again.")
+            else -> continueEnrollmentAfterForegroundPermission()
+        }
     }
 
     private val backgroundPermissionLauncher = registerForActivityResult(
