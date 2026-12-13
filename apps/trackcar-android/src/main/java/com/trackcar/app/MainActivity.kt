@@ -27,18 +27,13 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        val token = intent.data?.lastPathSegment ?: return
-        if (token.matches(Regex("[a-fA-F0-9]{64}"))) {
-            startActivity(
-                Intent(this, com.trackcar.agent.MainActivity::class.java)
-                    .putExtra("install_invite_token", token)
-            )
-        }
+        openInviteIfPresent(intent)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val inviteToken = intent?.data?.lastPathSegment
+        if (openInviteIfPresent(intent)) return
+
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(primary = Cyan, background = Bg, surface = Panel)) {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -63,9 +58,7 @@ class MainActivity : ComponentActivity() {
                                 startActivity(Intent(this@MainActivity, com.trackcar.admin.MainActivity::class.java))
                             }
                             WorkspaceCard("Vehicle device", "Connect this authorized vehicle and manage visible GPS tracking.") {
-                                val i = Intent(this@MainActivity, com.trackcar.agent.MainActivity::class.java)
-                                if (!inviteToken.isNullOrBlank()) i.putExtra("install_invite_token", inviteToken)
-                                startActivity(i)
+                                startActivity(Intent(this@MainActivity, com.trackcar.agent.MainActivity::class.java))
                             }
                             WorkspaceCard("Device diagnostics", "View Android model, version and compatibility information.") {
                                 startActivity(Intent(this@MainActivity, com.trackcar.installer.MainActivity::class.java))
@@ -81,6 +74,19 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private fun openInviteIfPresent(source: Intent?): Boolean {
+        val token = source?.data?.lastPathSegment
+            ?: source?.getStringExtra("install_invite_token")
+            ?: return false
+        if (!token.matches(Regex("[a-fA-F0-9]{64}"))) return false
+        startActivity(
+            Intent(this, com.trackcar.agent.MainActivity::class.java)
+                .putExtra("install_invite_token", token)
+        )
+        if (!isFinishing) finish()
+        return true
     }
 }
 
