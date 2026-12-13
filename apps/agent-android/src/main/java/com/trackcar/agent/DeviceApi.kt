@@ -1,9 +1,15 @@
 package com.trackcar.agent
 
+import android.Manifest
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.os.Build
+import android.os.PowerManager
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.charset.StandardCharsets
@@ -13,12 +19,35 @@ import java.util.Locale
 import java.util.TimeZone
 
 object DeviceApi {
-    // Stable project URL is updated after the Vercel project is created.
     const val BASE_URL = "https://track-car-platform-git-main-otpprovider.vercel.app"
 
     fun enroll(context: Context, pairingCode: String, callback: (Boolean, String) -> Unit) {
         Thread {
             try {
+                val fineGranted = hasPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
+                val coarseGranted = hasPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION)
+                val backgroundGranted = Build.VERSION.SDK_INT < 29 ||
+                    hasPermission(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+                val notificationsGranted = Build.VERSION.SDK_INT < 33 ||
+                    hasPermission(context, Manifest.permission.POST_NOTIFICATIONS)
+                val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+                val rootIndicators = listOf(
+                    "/system/bin/su",
+                    "/system/xbin/su",
+                    "/sbin/su",
+                    "/system/app/Superuser.apk",
+                    "/data/adb/magisk"
+                ).filter { File(it).exists() }
+
+                val capabilities = JSONObject().apply {
+                    put("fine_location", fineGranted)
+                    put("coarse_location", coarseGranted)
+                    put("background_location", backgroundGranted)
+                    put("notifications", notificationsGranted)
+                    put("battery_optimization_exempt", powerManager.isIgnoringBatteryOptimizations(context.packageName))
+                    put("root_indicators", JSONArray(rootIndicators))
+                    put("root_check", "read_only_file_indicators_not_conclusive")
+                }
                 val info = JSONObject().apply {
                     put("manufacturer", Build.MANUFACTURER ?: "Unknown")
                     put("model", Build.MODEL ?: "Unknown")
@@ -29,6 +58,8 @@ object DeviceApi {
                     put("security_patch", if (Build.VERSION.SDK_INT >= 23) Build.VERSION.SECURITY_PATCH else "")
                     put("cpu_abis", JSONArray(Build.SUPPORTED_ABIS.toList()))
                     put("agent_version", "1.0.0")
+                    put("capabilities", capabilities)
+                    put("root_state", if (rootIndicators.isEmpty()) "not_detected" else "possible")
                 }
                 val body = JSONObject().apply {
                     put("pairing_code", pairingCode)
@@ -45,18 +76,21 @@ object DeviceApi {
                     .putString("device_id", deviceId)
                     .putString("device_code", response.optString("device_code"))
                     .apply()
-                callback(true, "Vehicle enrolled successfully. GPS sync is active.")
+                callback(true, "Vehicle enrolled. GPS sync is starting with the permissions reported by this device.")
             } catch (e: Exception) {
                 callback(false, "Enrollment failed: " + (e.message ?: "Network error"))
             }
         }.start()
     }
 
+    private fun hasPermission(context: Context, permission: String): Boolean =
+        Build.VERSION.SDK_INT < 23 || context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+
     fun heartbeat(context: Context) {
         val token = context.getSharedPreferences("trackcar_agent", Context.MODE_PRIVATE).getString("device_token", null) ?: return
         Thread {
             try {
-                val battery = context.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
+                val battery = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
                 val level = battery?.getIntExtra("level", -1) ?: -1
                 val scale = battery?.getIntExtra("scale", -1) ?: -1
                 val percent = if (level >= 0 && scale > 0) level * 100 / scale else -1
