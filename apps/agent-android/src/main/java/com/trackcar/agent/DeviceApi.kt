@@ -58,7 +58,7 @@ object DeviceApi {
             put("build_fingerprint", Build.FINGERPRINT ?: "")
             put("security_patch", if (Build.VERSION.SDK_INT >= 23) Build.VERSION.SECURITY_PATCH else "")
             put("cpu_abis", JSONArray(Build.SUPPORTED_ABIS.toList()))
-            put("agent_version", "0.3.2")
+            put("agent_version", "0.3.3")
             put("capabilities", capabilities)
             put("root_state", if (rootIndicators.isEmpty()) "not_detected" else "possible")
         }
@@ -170,7 +170,7 @@ object DeviceApi {
                 val level = battery?.getIntExtra("level", -1) ?: -1
                 val scale = battery?.getIntExtra("scale", -1) ?: -1
                 val percent = if (level >= 0 && scale > 0) level * 100 / scale else -1
-                val body = JSONObject().put("battery_percent", percent).put("agent_version", "0.3.2")
+                val body = JSONObject().put("battery_percent", percent).put("agent_version", "0.3.3")
                 request("/api/device/heartbeat", "POST", token, body)
             } catch (_: Exception) { }
         }.start()
