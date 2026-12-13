@@ -16,7 +16,7 @@ This implementation does not attempt to obtain root, exploit Android vulnerabili
 6. The invitation is prefilled and read-only. The employee taps one explicit **I authorize location sharing — continue** action. That is the in-app consent event; no separate checkbox is used.
 7. The Agent requests foreground location and, where required, notification permission. On Android 10 it requests background location; on Android 11+ it opens the app settings page so the employee can select **Allow all the time**.
 8. Only after the required background permission is granted does the Agent submit enrollment. The backend validates the invitation, creates a unique device record and token, records the consent event, and returns the device credential.
-9. The Agent starts its visible location foreground service. The service sends heartbeats even when GPS has no fresh fix, uploads GPS points, and polls the allowlisted device-command queue.
+9. The Agent starts its visible location foreground service. The service sends heartbeats even when GPS has no fresh fix, uploads GPS points with the actual fix time, flushes queued samples when connectivity returns, and polls the allowlisted device-command queue.
 
 ## Automatic device diagnostics
 
@@ -83,6 +83,8 @@ The Arabic RTL web console at `/` provides:
 - Device model, Android SDK, Root heuristic, last-seen and last GPS position.
 - Audited device revocation that preserves the device and event history.
 - Link generation from the request's active origin, so the admin console creates `/install/<token>` URLs on the domain used to open the console instead of hardcoding a Vercel hostname.
+- Vehicle registry with plate number, label and driver name; assign or unassign a registered device to an active vehicle with an audit event.
+- Device command history showing queued, delivered, acknowledged, completed, failed and expired states.
 
 The console exposes only two allowlisted device actions: request a fresh location upload and request device diagnostics. The Android Agent polls commands while its visible tracking service is running, acknowledges delivery, executes these two actions, and reports completion or failure. Remote configuration changes, remote shell, remote support sessions, and arbitrary commands are not enabled.
 
@@ -106,7 +108,8 @@ A custom domain improves branding and link continuity but cannot guarantee that 
 - Supported commands are `request_location_sync` and `request_diagnostics`. The app acknowledges, executes, and reports a terminal result.
 - The backend expires stale commands and writes audit events for admin queueing and device status changes.
 - `refresh_config`, remote support, remote shell, arbitrary command execution, and hidden control are intentionally not enabled.
-- The additive migration `0002_device_command_delivery.sql` was applied only to the isolated Neon development branch for QA. Production was not modified.
+- The additive migrations `0002_device_command_delivery.sql` and `0003_reusable_pairing_invites.sql` were applied only to the isolated Neon development branch for QA. Production was not modified.
+- The reusable invitation migration was validated with a new preview-only invitation; the deployed preview API returned `valid: true`, `expires_at: null`, `multi_device: true`, and `unlimited: true`.
 
 ## Isolated feature-branch test environment
 
