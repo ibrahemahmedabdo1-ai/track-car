@@ -62,3 +62,37 @@ The Root indicator is deliberately labelled as a heuristic. A missing su/Magisk 
 Manual Android workflow runs on this feature branch upload a branch-specific Actions artifact only; the shared latest-test GitHub Release is published only from main. This prevents feature-branch validation from replacing the APK currently used by testers.
 
 This branch contains source changes only. It has not been deployed, merged into main, or installed on a physical device. A successful CI build and real-device acceptance tests are required before release.
+
+
+## Fleet Admin Console v1
+
+The Arabic RTL web console at `/` provides:
+- Admin-key protected access to fleet and invitation APIs.
+- Reusable multi-device invitation creation and revocation.
+- Fleet overview counts, search and connection filters.
+- Device model, Android SDK, Root heuristic, last-seen and last GPS position.
+- Audited device revocation that preserves the device and event history.
+- Link generation from the request's active origin, so the admin console creates `/install/<token>` URLs on the domain used to open the console instead of hardcoding a Vercel hostname.
+
+The console does not expose remote-control commands that the current Android Agent does not yet poll or execute.
+
+## Custom domain setup
+
+The Vercel project `track-car-platform` has `fleet.otpprovider.com` assigned. Vercel reports the domain as pending verification. The Namecheap zone is externally hosted and currently uses Namecheap nameservers.
+
+Add these records in Namecheap without changing existing MX, SPF, DKIM or other records:
+
+| Type | Host | Value |
+| --- | --- | --- |
+| TXT | `_vercel` | `vc-domain-verify=fleet.otpprovider.com,44873d5d7b495636a59c` |
+| CNAME | `fleet` | `43b8ff2ee0b7d691.vercel-dns-017.com` |
+
+After DNS propagation, verify `fleet.otpprovider.com` in Vercel and confirm its HTTPS certificate is ready. The application must be deployed to the production target before the custom domain serves the updated admin console. A custom domain improves branding and link continuity but cannot guarantee that a link will never be blocked by browsers, carriers, or security filters.
+
+## Preview and release status
+
+- Web build workflow passed for the feature branch.
+- Vercel preview deployment is READY.
+- Production branch and production database were not changed.
+- The custom domain is attached but still awaits Namecheap DNS verification.
+- The PR remains open and unmerged pending DNS verification and production-release approval.
