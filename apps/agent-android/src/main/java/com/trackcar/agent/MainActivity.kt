@@ -165,7 +165,6 @@ private fun AgentScreen(
     onStop: () -> Unit
 ) {
     var code by remember { mutableStateOf(initialPairingCode) }
-    var consent by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Ready to validate the secure fleet invitation.") }
     MaterialTheme(colorScheme = androidx.compose.material3.darkColorScheme(primary = Color(0xFF38C7D8), background = Color(0xFF0B1424))) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -189,19 +188,13 @@ private fun AgentScreen(
                         },
                         singleLine = true
                     )
-                    androidx.compose.foundation.layout.Row {
-                        Checkbox(checked = consent, onCheckedChange = { consent = it })
-                        Text(
-                            "I authorize this company vehicle device to share its location with the fleet administrator. Tracking remains visible and can be stopped in this app.",
-                            color = Color(0xFFB7C7DA),
-                            style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Ltr)
-                        )
-                    }
-                    Button(onClick = {
-                        if (consent) onEnroll(code) { status = it }
-                        else status = "Please confirm the vehicle location notice first."
-                    }) {
-                        Text("Approve and enroll vehicle",
+                    Text(
+                        "By tapping the button below, you authorize this company vehicle device to share its location with the fleet administrator. Tracking remains visible in Android and can be stopped in this app.",
+                        color = Color(0xFFB7C7DA),
+                        style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Ltr)
+                    )
+                    Button(onClick = { onEnroll(code) { status = it } }) {
+                        Text("I authorize location sharing — continue",
                             style = MaterialTheme.typography.labelLarge.copy(textDirection = TextDirection.Ltr))
                     }
                     Button(onClick = onEnableAutoStart) {
