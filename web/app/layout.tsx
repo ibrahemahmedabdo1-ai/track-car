@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import "./globals.css";
+
 export const metadata: Metadata = {
-  title: "Track Car Fleet Console",
-  description: "Fleet device enrollment, health and live location management."
+  title: "Track Car | Fleet Administration",
+  description: "Private fleet administration, secure device enrollment links and vehicle status."
 };
+
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en"><body>{children}</body></html>;
+  return <html lang="ar" dir="rtl"><body>{children}</body></html>;
 }
