@@ -125,7 +125,7 @@ The following work is on `feat/autonomous-enrollment-v1` only. It is not merged 
 - Additive migrations `0002_device_command_delivery.sql` and `0003_reusable_pairing_invites.sql` were applied to the isolated Neon development branch only. The preview API confirmed an unlimited invitation with null expiry and null max-use. Production schema was not changed.
 
 ### Current validation limits
-- GitHub Actions Android build run 49171987696 completed successfully for unified APK 0.3.3 (versionCode 6). APK asset size: 9,557,502 bytes. SHA-256: `cb49499c4a5798ccb124209e5fe8343cc93f21f99a0d1139afb302336f37b3b5`. Feature prerelease: https://github.com/ibrahemahmedabdo1-ai/track-car/releases/tag/track-car-android-test-b1655e2643b4c3b0593eadf246a983135869fc2a. The installer page points to this APK.
+- GitHub Actions Android build run 49171992620 completed successfully for unified APK 0.3.3 (versionCode 6). APK asset size: 9,557,506 bytes. SHA-256: `870615db39498dc2d00ba5c45995ab3776bf20d12f9a3dbd6bf059a43e902f9a`. Feature prerelease: https://github.com/ibrahemahmedabdo1-ai/track-car/releases/tag/track-car-android-test-6dacb60e1d2dd38ddce8d4d7803aaed7d9621cfd. The installer page points to this APK.
 - Latest web changes require a successful Vercel Preview build and live endpoint checks.
 - Physical-device install, GPS accuracy, command execution, reboot recovery and multi-device invitation behavior remain unverified until acceptance testing.
 - The feature APK is debug-signed. A production-signed release still requires the owner to create and securely back up a signing keystore and configure GitHub Actions secrets. Never share signing secrets in chat.
