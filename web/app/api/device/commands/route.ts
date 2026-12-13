@@ -19,7 +19,7 @@ export async function GET(req: NextRequest) {
       `WITH candidates AS (
          SELECT id FROM public.device_commands
          WHERE device_id=$1 AND expires_at>now()
-           AND (status='queued' OR (status='delivered' AND delivered_at < now()-interval '90 seconds'))
+           AND (status='queued' OR (status='delivered' AND (delivered_at IS NULL OR delivered_at < now()-interval '90 seconds')))
          ORDER BY requested_at ASC
          LIMIT 20 FOR UPDATE SKIP LOCKED
        )
