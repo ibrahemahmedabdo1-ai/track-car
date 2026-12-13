@@ -68,14 +68,6 @@ export default function Home() {
     catch (e) { setNotice(e instanceof Error ? e.message : "تعذر إلغاء الرابط"); }
     finally { setBusy(false); }
   }
-  async function sendCommand(device: Device, command: string) {
-    const labels: Record<string,string> = { request_location_sync: "طلب تحديث الموقع", refresh_config: "تحديث إعدادات الجهاز", request_diagnostics: "طلب تشخيص الجهاز" };
-    if (!window.confirm("إرسال الأمر: " + labels[command] + " إلى " + device.label + "؟")) return;
-    setBusy(true);
-    try { await api("/api/admin/devices/" + device.id + "/commands", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ command }) }); setNotice("تم وضع الأمر في قائمة الانتظار. سيستلمه الجهاز عند اتصاله."); }
-    catch (e) { setNotice(e instanceof Error ? e.message : "تعذر إرسال الأمر"); }
-    finally { setBusy(false); }
-  }
   async function revokeDevice(device: Device) {
     if (!window.confirm("إلغاء اعتماد هذا الجهاز؟ سيتوقف قبول رمزه للاتصال، ولن يُحذف سجل الجهاز أو بياناته.")) return;
     setBusy(true);
@@ -122,17 +114,17 @@ export default function Home() {
     <section className="panel section">
       <div className="section-head"><div><h2>الأجهزة والمركبات</h2><p className="muted small">حتى 500 جهاز، مع آخر موقع وبيانات النظام وحالة Root المبدئية.</p></div><span className="muted small">{visibleDevices.length} نتيجة</span></div>
       <div className="filters"><input className="field search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="بحث بالاسم أو كود الجهاز أو اللوحة أو الموديل"/><select className="field filter" value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">كل الأجهزة</option><option value="online">متصل</option><option value="offline">غير متصل</option><option value="revoked">ملغي</option><option value="root">مؤشر Root محتمل</option></select></div>
-      <div className="table-wrap"><table className="table devices"><thead><tr><th>الجهاز / السيارة</th><th>الاتصال</th><th>Android</th><th>Root</th><th>آخر ظهور</th><th>الموقع</th><th>الإدارة</th></tr></thead><tbody>{visibleDevices.map(d=><tr key={d.id}>
+      <div className="table-wrap"><table className="table devices"><thead><tr><th>الجهاز / السيارة</th><th>الاتصال</th><th>Android</th><th>Root</th><th>آخر ظهور</th><th>الموقع</th><th>إدارة الجهاز</th></tr></thead><tbody>{visibleDevices.map(d=><tr key={d.id}>
         <td><b>{d.label}</b><div className="muted tiny">{d.manufacturer || "Android"} {d.model || ""} · {d.device_code}</div><div className="muted tiny">{d.plate_number || "لم تُحدد لوحة"}</div></td>
         <td><span className={d.connection_state === "online" ? "pill good" : d.connection_state === "revoked" ? "pill danger" : "pill"}>{d.connection_state === "online" ? "متصل" : d.connection_state === "revoked" ? "ملغي" : "غير متصل"}</span></td>
         <td>{d.android_release || "—"} <span className="muted tiny">/ SDK {d.sdk_int ?? "—"}</span></td>
         <td>{d.root_state === "possible" ? "مؤشر محتمل" : d.root_state === "not_detected" ? "غير مكتشف" : "غير معروف"}</td>
         <td>{fmt(d.last_seen_at)}</td>
         <td>{d.last_lat != null && d.last_lng != null ? <a className="link" target="_blank" rel="noreferrer" href={"https://maps.google.com/?q="+d.last_lat+","+d.last_lng}>فتح الخريطة</a> : "لا يوجد موقع"}</td>
-        <td><div className="actions"><button className="btn secondary mini" disabled={busy || d.connection_state==="revoked"} onClick={()=>sendCommand(d,"request_location_sync")}>طلب موقع</button><button className="btn secondary mini" disabled={busy || d.connection_state==="revoked"} onClick={()=>sendCommand(d,"request_diagnostics")}>تشخيص</button><button className="btn danger-btn mini" disabled={busy || d.connection_state==="revoked"} onClick={()=>revokeDevice(d)}>إلغاء الجهاز</button></div></td>
+        <td><div className="actions"><button className="btn danger-btn mini" disabled={busy || d.connection_state==="revoked"} onClick={()=>revokeDevice(d)}>إلغاء اعتماد الجهاز</button></div></td>
       </tr>)}</tbody></table></div>
       {loaded && visibleDevices.length === 0 && <p className="muted">لا توجد أجهزة مطابقة للبحث.</p>}
-      <p className="muted small">أوامر الإدارة تُضاف إلى قائمة انتظار وتنتهي بعد 10 دقائق. الجهاز يستلمها عند اتصاله. لا توفر هذه الأوامر تحكمًا خفيًا أو صلاحيات تتجاوز Android.</p>
+      <p className="muted small">إلغاء الاعتماد يمنع رمز الجهاز من الاتصال بالخادم مع الاحتفاظ بسجل الجهاز. لا تتضمن لوحة الإدارة تحكمًا خفيًا أو صلاحيات تتجاوز Android.</p>
     </section>
 
     <footer className="muted tiny footer">Track Car Fleet Control · سجل الأجهزة لا يُحذف عند إلغاء الاعتماد. يتم الاحتفاظ بسجل الأحداث للمراجعة والتدقيق.</footer>
