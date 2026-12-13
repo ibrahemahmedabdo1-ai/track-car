@@ -7,7 +7,7 @@ export async function GET(req: NextRequest) {
   if (!adminAuthorized(req)) return json({ error: "Unauthorized" }, 401);
   try {
     const result = await db().query(
-      `SELECT d.id,d.device_code,d.label,d.status,d.manufacturer,d.model,d.android_release,d.sdk_int,
+      `SELECT d.id,d.device_code,d.label,d.status,d.vehicle_id,d.manufacturer,d.model,d.android_release,d.sdk_int,
         d.security_patch,d.root_state,d.enrollment_state,d.capabilities,d.agent_version,
         d.last_seen_at,d.last_lat,d.last_lng,d.updated_at,v.plate_number,
         CASE WHEN d.last_seen_at >= now()-interval '5 minutes' AND d.status <> 'revoked' THEN 'online'
