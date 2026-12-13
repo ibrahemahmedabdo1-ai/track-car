@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.dp
 class MainActivity : ComponentActivity() {
     private var pendingPairingCode: String = ""
     private var statusCallback: ((String) -> Unit)? = null
-    private var enrollmentCompleteCallback: (() -> Unit)? = null
+    private var enrollmentCompleteCallback: ((String) -> Unit)? = null
 
     private val locationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -135,7 +135,7 @@ class MainActivity : ComponentActivity() {
                 statusCallback?.invoke(message)
                 if (success) {
                     getSharedPreferences("trackcar_agent", MODE_PRIVATE).edit().putBoolean("auto_start", true).apply()
-                    enrollmentCompleteCallback?.invoke()
+                    enrollmentCompleteCallback?.invoke(getSharedPreferences("trackcar_agent", MODE_PRIVATE).getString("device_code", "Vehicle enrolled").orEmpty())
                     startTrackingService()
                 }
             }
@@ -170,7 +170,7 @@ private fun AgentScreen(
     initialPairingCode: String = "",
     initialDeviceCode: String = "",
     isInviteLink: Boolean = false,
-    onEnroll: (String, (String) -> Unit, () -> Unit) -> Unit,
+    onEnroll: (String, (String) -> Unit, (String) -> Unit) -> Unit,
     onEnableAutoStart: () -> Unit,
     onStop: () -> Unit
 ) {
@@ -207,7 +207,7 @@ private fun AgentScreen(
                         color = Color(0xFFB7C7DA),
                         style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Ltr)
                     )
-                    if (!enrolled) Button(onClick = { onEnroll(code, { status = it }, { enrolled = true; deviceCode = "registered" }) }) {
+                    if (!enrolled) Button(onClick = { onEnroll(code, { status = it }, { registeredCode -> enrolled = true; deviceCode = registeredCode }) }) {
                         Text("I authorize location sharing — continue",
                             style = MaterialTheme.typography.labelLarge.copy(textDirection = TextDirection.Ltr))
                     }
