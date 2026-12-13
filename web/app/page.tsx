@@ -9,6 +9,11 @@ type Device = {
   agent_version: string | null; status: string; connection_state: string; last_seen_at: string | null;
   last_lat: number | null; last_lng: number | null; plate_number: string | null;
 };
+type DeviceCommand = {
+  id: string; command_type: string; status: string; requested_at: string; delivered_at: string | null;
+  delivery_attempts: number; acknowledged_at: string | null; completed_at: string | null;
+  result: Record<string, unknown> | null; label: string; device_code: string;
+};
 type InstallLink = {
   id: string; label: string | null; created_at: string; revoked_at: string | null;
   expires_at: string | null; max_uses: number | null; enrolled_devices: number;
@@ -22,6 +27,7 @@ export default function Home() {
   const [createdId, setCreatedId] = useState("");
   const [devices, setDevices] = useState<Device[]>([]);
   const [links, setLinks] = useState<InstallLink[]>([]);
+  const [commands, setCommands] = useState<DeviceCommand[]>([]);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
   const [notice, setNotice] = useState("");
@@ -45,8 +51,8 @@ export default function Home() {
     if (!key) return;
     setBusy(true); setNotice("");
     try {
-      const [fleet, inviteList] = await Promise.all([api("/api/admin/devices"), api("/api/admin/install-links")]);
-      setDevices(fleet.devices || []); setLinks(inviteList.links || []); setLoaded(true);
+      const [fleet, inviteList, commandList] = await Promise.all([api("/api/admin/devices"), api("/api/admin/install-links"), api("/api/admin/commands")]);
+      setDevices(fleet.devices || []); setLinks(inviteList.links || []); setCommands(commandList.commands || []); setLoaded(true);
       setNotice("تم تحديث بيانات الأسطول وروابط التسجيل.");
     } catch (e) { setNotice(e instanceof Error ? e.message : "تعذر تحميل البيانات"); }
     finally { setBusy(false); }
@@ -71,8 +77,9 @@ export default function Home() {
   async function sendCommand(device: Device, command: "request_location_sync" | "request_diagnostics") {
     setBusy(true); setNotice("");
     try {
-      const data = await api("/api/admin/devices/" + device.id + "/commands", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ command }) });
-      setNotice(command === "request_location_sync" ? "تم إرسال طلب تحديث الموقع. سيظهر عند اتصال التطبيق بالخادم." : "تم إرسال طلب فحص الجهاز. ستظهر النتيجة بعد استجابة التطبيق.");
+      await api("/api/admin/devices/" + device.id + "/commands", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ command }) });
+      const history = await api("/api/admin/commands"); setCommands(history.commands || []);
+      setNotice(command === "request_location_sync" ? "تم إرسال طلب تحديث الموقع. ستظهر النتيجة في سجل الأوامر بعد استجابة التطبيق." : "تم إرسال طلب فحص الجهاز. ستظهر النتيجة في سجل الأوامر بعد استجابة التطبيق.");
     } catch (e) { setNotice(e instanceof Error ? e.message : "تعذر إرسال الأمر"); }
     finally { setBusy(false); }
   }
@@ -134,6 +141,19 @@ export default function Home() {
       </tr>)}</tbody></table></div>
       {loaded && visibleDevices.length === 0 && <p className="muted">لا توجد أجهزة مطابقة للبحث.</p>}
       <p className="muted small">إلغاء الاعتماد يمنع رمز الجهاز من الاتصال بالخادم مع الاحتفاظ بسجل الجهاز. لا تتضمن لوحة الإدارة تحكمًا خفيًا أو صلاحيات تتجاوز Android.</p>
+    </section>
+
+    <section className="panel section">
+      <div className="section-head"><div><h2>سجل أوامر الأجهزة</h2><p className="muted small">آخر 100 أمر، مع حالة التسليم وعدد المحاولات ونتيجة التنفيذ.</p></div><button className="btn secondary" disabled={!key || busy} onClick={refresh}>تحديث السجل</button></div>
+      <div className="table-wrap"><table className="table"><thead><tr><th>الجهاز</th><th>الأمر</th><th>الحالة</th><th>المحاولات</th><th>الوقت</th><th>النتيجة</th></tr></thead><tbody>{commands.map(c=><tr key={c.id}>
+        <td><b>{c.label}</b><div className="muted tiny">{c.device_code}</div></td>
+        <td>{c.command_type === "request_location_sync" ? "تحديث الموقع" : c.command_type === "request_diagnostics" ? "فحص الجهاز" : c.command_type}</td>
+        <td><span className={c.status === "completed" ? "pill good" : c.status === "failed" || c.status === "expired" ? "pill danger" : "pill"}>{c.status === "queued" ? "في الانتظار" : c.status === "delivered" ? "تم التسليم" : c.status === "acknowledged" ? "تم الاستلام" : c.status === "completed" ? "مكتمل" : c.status === "failed" ? "فشل" : c.status === "expired" ? "انتهت المهلة" : c.status}</span></td>
+        <td>{c.delivery_attempts}</td>
+        <td>{fmt(c.requested_at)}</td>
+        <td className="muted tiny">{String(c.result?.message || "—")}</td>
+      </tr>)}</tbody></table></div>
+      {loaded && commands.length === 0 && <p className="muted">لا توجد أوامر مسجلة حتى الآن.</p>}
     </section>
 
     <footer className="muted tiny footer">Track Car Fleet Control · سجل الأجهزة لا يُحذف عند إلغاء الاعتماد. يتم الاحتفاظ بسجل الأحداث للمراجعة والتدقيق.</footer>
