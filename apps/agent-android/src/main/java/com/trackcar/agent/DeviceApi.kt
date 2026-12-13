@@ -19,7 +19,7 @@ import java.util.Locale
 import java.util.TimeZone
 
 object DeviceApi {
-    const val BASE_URL = "https://track-car-platform-git-main-otpprovider.vercel.app"
+    const val BASE_URL = "https://track-car-platform-git-feat-autonomous-enrol-4cbe80-otpprovider.vercel.app"
 
     fun enroll(context: Context, pairingCode: String, callback: (Boolean, String) -> Unit) {
         Thread {
