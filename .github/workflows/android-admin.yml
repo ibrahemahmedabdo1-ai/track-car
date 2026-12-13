@@ -2,7 +2,7 @@ name: Track Car Unified Android APK
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, feat/autonomous-enrollment-v1 ]
     paths:
       - "apps/**"
       - "settings.gradle.kts"
