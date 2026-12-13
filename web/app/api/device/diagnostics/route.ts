@@ -20,6 +20,8 @@ export async function POST(req: NextRequest) {
     android_release: String(info.android_release || "").slice(0, 40),
     sdk_int: Number.isInteger(Number(info.sdk_int)) ? Number(info.sdk_int) : null,
     security_patch: String(info.security_patch || "").slice(0, 40),
+    build_fingerprint: String(info.build_fingerprint || "").slice(0, 300),
+    cpu_abis: Array.isArray(info.cpu_abis) ? info.cpu_abis.slice(0, 8).map((x: unknown) => String(x).slice(0, 40)) : [],
     agent_version: String(info.agent_version || "").slice(0, 40),
     root_state: rootState,
     capabilities
@@ -36,11 +38,13 @@ export async function POST(req: NextRequest) {
         android_release=COALESCE(NULLIF($4,''),android_release),
         sdk_int=COALESCE($5,sdk_int),
         security_patch=COALESCE(NULLIF($6,''),security_patch),
-        agent_version=COALESCE(NULLIF($7,''),agent_version),
-        root_state=$8,capabilities=$9::jsonb,updated_at=now()
+        build_fingerprint=COALESCE(NULLIF($7,''),build_fingerprint),
+        cpu_abis=CASE WHEN jsonb_array_length($8::jsonb)>0 THEN $8::jsonb ELSE cpu_abis END,
+        agent_version=COALESCE(NULLIF($9,''),agent_version),
+        root_state=$10,capabilities=$11::jsonb,updated_at=now()
        WHERE id=$1`,
       [device.id,safeInfo.manufacturer,safeInfo.model,safeInfo.android_release,safeInfo.sdk_int,
-       safeInfo.security_patch,safeInfo.agent_version,rootState,JSON.stringify(capabilities)]
+       safeInfo.security_patch,safeInfo.build_fingerprint,JSON.stringify(safeInfo.cpu_abis),safeInfo.agent_version,rootState,JSON.stringify(capabilities)]
     );
     await client.query(
       "INSERT INTO public.device_events(device_id,event_type,event_payload) VALUES($1,'device_diagnostics_received',$2::jsonb)",
