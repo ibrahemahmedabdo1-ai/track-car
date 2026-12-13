@@ -15,9 +15,19 @@ import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
 import android.os.Looper
+import android.os.Handler
 
 class TrackingService : Service(), LocationListener {
     private lateinit var locationManager: LocationManager
+    private val commandHandler = Handler(Looper.getMainLooper())
+    private val commandPoll = object : Runnable {
+        override fun run() {
+            DeviceApi.pollCommands(this@TrackingService) { commands, _ ->
+                commands.forEach { handleCommand(it) }
+            }
+            commandHandler.postDelayed(this, 45_000L)
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -34,7 +44,34 @@ class TrackingService : Service(), LocationListener {
         startForeground(NOTIFICATION_ID, buildNotification("Waiting for GPS fix"))
         DeviceApi.heartbeat(this)
         beginLocationUpdates()
+        commandHandler.removeCallbacks(commandPoll)
+        commandHandler.post(commandPoll)
         return START_STICKY
+    }
+
+    private fun handleCommand(command: org.json.JSONObject) {
+        val id = command.optString("id")
+        if (id.isBlank()) return
+        when (command.optString("command_type")) {
+            "request_location_sync" -> {
+                DeviceApi.acknowledgeCommand(this, id, "acknowledged", org.json.JSONObject())
+                DeviceApi.requestLocationSync(this) { ok, message ->
+                    DeviceApi.acknowledgeCommand(this, id, if (ok) "completed" else "failed",
+                        org.json.JSONObject().put("message", message))
+                }
+            }
+            "request_diagnostics" -> {
+                DeviceApi.acknowledgeCommand(this, id, "acknowledged", org.json.JSONObject())
+                DeviceApi.sendDiagnostics(this) { ok, message ->
+                    DeviceApi.acknowledgeCommand(this, id, if (ok) "completed" else "failed",
+                        org.json.JSONObject().put("message", message))
+                }
+            }
+            "refresh_config" -> DeviceApi.acknowledgeCommand(this, id, "failed",
+                org.json.JSONObject().put("message", "Remote configuration is not enabled in this release."))
+            else -> DeviceApi.acknowledgeCommand(this, id, "failed",
+                org.json.JSONObject().put("message", "Unsupported command."))
+        }
     }
 
     private fun hasLocationPermission(): Boolean {
@@ -87,6 +124,7 @@ class TrackingService : Service(), LocationListener {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        commandHandler.removeCallbacks(commandPoll)
         try { locationManager.removeUpdates(this) } catch (_: Exception) { }
         super.onDestroy()
     }
