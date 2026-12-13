@@ -39,6 +39,7 @@ h2{font-size:19px;margin:0 0 7px}
 .pill.danger{background:#45232c;color:#ffb1b1}
 .danger-btn{background:#512b35;color:#ffd5d5}
 .mini{padding:7px 10px;font-size:11px}
+.vehicle-select{max-width:190px;padding:7px 8px;margin:4px 0;font-size:11px}
 .link{color:#66d9eb;text-decoration:none;white-space:nowrap}
 .filters{display:flex;gap:10px;align-items:center;margin:10px 0}
 .search{flex:1;margin:0}
