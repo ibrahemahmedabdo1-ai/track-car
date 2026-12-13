@@ -101,3 +101,32 @@ This is the current policy and supersedes all earlier 24-hour or one-time-link w
 - Vercel's current production deployment is still on commit `59438a57a7140f6cc38a0d07eaa67dc693ae19bc`. The latest web UI/security-helper commit has not yet been deployed.
 - A manual production deployment attempt was blocked by Vercel's `api-deployments-free-per-day` limit (more than 100 deployments in the current daily window; retry after 24 hours). Do not claim the newest web Admin page is live until a later deployment reaches READY.
 - Android Admin link-history UI compiled successfully after the Kotlin source formatting issue was corrected. GitHub Actions run `46101117811` on commit `06626f409a947ca5f5b3dafb6c0b467916e032f7`: SUCCESS. Artifact `15245363757` (`track-car-unified-apk`) was uploaded; the `track-car-android-latest` test release asset was refreshed at 2026-11-28 03:06 UTC. APK size: 9,545,895 bytes.
+
+## Feature branch progress — 2026-12-13
+
+The following work is on `feat/autonomous-enrollment-v1` only. It is not merged or deployed to Production.
+
+### Enrollment and Android Agent
+- The unified Android package is versioned as 0.3.0 / versionCode 3 for the next feature test build.
+- The invitation page now renders the actual server-reported single-use/reusable and expiry policy; it no longer tells a one-use invitation that it can enroll multiple devices.
+- The Agent prevents duplicate enrollment in the same app installation once a device token is saved.
+- The user gives one explicit in-app location-sharing approval before Android permission prompts. Tracking remains visible and stoppable.
+- Background restart settings can restart the foreground service after the user returns from Android settings.
+- Heartbeat runs periodically even when no fresh GPS fix is available.
+- GPS queue upload is serialized to avoid concurrent sends and duplicate re-queuing of the current point.
+
+### Device commands
+- The Agent polls authenticated commands while its visible tracking service is active.
+- The server retries unacknowledged delivered commands after 90 seconds and records delivery attempts.
+- Implemented commands: `request_location_sync` and `request_diagnostics`.
+- The Admin Console can queue both commands and displays the last 100 command results, states and delivery attempts.
+- Unsupported `refresh_config`, remote support, shell, arbitrary commands and hidden control are not exposed by the Admin API.
+- Additive migration `0002_device_command_delivery.sql` was applied to the isolated Neon development branch only. Production schema was not changed.
+
+### Current validation limits
+- GitHub Actions Android build run 49170543158 was started for APK 0.3.0; check its final result before distributing the artifact.
+- Latest web changes require a successful Vercel Preview build and live endpoint checks.
+- Physical-device install, GPS accuracy, command execution, reboot recovery and multi-device invitation behavior remain unverified until acceptance testing.
+- The feature APK is debug-signed. A production-signed release still requires the owner to create and securely back up a signing keystore and configure GitHub Actions secrets. Never share signing secrets in chat.
+- The QA invitation is a single-use, 24-hour invitation for controlled testing. A separately created Admin invitation is unlimited/reusable until revoked.
+- Do not merge, migrate, or deploy to Production until the acceptance checks pass and the owner approves.
