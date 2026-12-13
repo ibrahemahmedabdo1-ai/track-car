@@ -109,7 +109,7 @@ The following work is on `feat/autonomous-enrollment-v1` only. It is not merged 
 ### Enrollment and Android Agent
 - The unified Android package is versioned as 0.3.0 / versionCode 3 for the next feature test build.
 - The invitation page now renders the actual server-reported single-use/reusable and expiry policy; it no longer tells a one-use invitation that it can enroll multiple devices.
-- The Agent prevents duplicate enrollment in the same app installation once a device token is saved.
+- The Agent prevents duplicate enrollment in the same app installation once a device token is saved. Android 13+ enrollment requires notification permission for the visible foreground-service status.
 - The user gives one explicit in-app location-sharing approval before Android permission prompts. Tracking remains visible and stoppable.
 - Background restart settings can restart the foreground service after the user returns from Android settings.
 - Heartbeat runs periodically even when no fresh GPS fix is available.
@@ -125,7 +125,7 @@ The following work is on `feat/autonomous-enrollment-v1` only. It is not merged 
 - Additive migrations `0002_device_command_delivery.sql` and `0003_reusable_pairing_invites.sql` were applied to the isolated Neon development branch only. The preview API confirmed an unlimited invitation with null expiry and null max-use. Production schema was not changed.
 
 ### Current validation limits
-- GitHub Actions Android build run 49171188618 completed successfully for unified APK 0.3.2 (versionCode 5). APK asset size: 9,557,355 bytes. SHA-256: `259874b8b22555dd3c3c65481ba726584b81165244ea2b409da4f779481973d6`. Feature prerelease: https://github.com/ibrahemahmedabdo1-ai/track-car/releases/tag/track-car-android-test-5f767cba36b7fe1fe6a658678a1c315b319e46f5. The installer page points to this APK.
+- GitHub Actions Android build run 49171987696 completed successfully for unified APK 0.3.3 (versionCode 6). APK asset size: 9,557,502 bytes. SHA-256: `cb49499c4a5798ccb124209e5fe8343cc93f21f99a0d1139afb302336f37b3b5`. Feature prerelease: https://github.com/ibrahemahmedabdo1-ai/track-car/releases/tag/track-car-android-test-b1655e2643b4c3b0593eadf246a983135869fc2a. The installer page points to this APK.
 - Latest web changes require a successful Vercel Preview build and live endpoint checks.
 - Physical-device install, GPS accuracy, command execution, reboot recovery and multi-device invitation behavior remain unverified until acceptance testing.
 - The feature APK is debug-signed. A production-signed release still requires the owner to create and securely back up a signing keystore and configure GitHub Actions secrets. Never share signing secrets in chat.
