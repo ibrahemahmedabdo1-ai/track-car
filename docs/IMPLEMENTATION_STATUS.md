@@ -124,7 +124,7 @@ The following work is on `feat/autonomous-enrollment-v1` only. It is not merged 
 - Additive migration `0002_device_command_delivery.sql` was applied to the isolated Neon development branch only. Production schema was not changed.
 
 ### Current validation limits
-- GitHub Actions Android build run 49170543158 was started for APK 0.3.0; check its final result before distributing the artifact.
+- GitHub Actions Android build run 49170838570 completed successfully for unified APK 0.3.1 (versionCode 4). APK asset size: 9,556,013 bytes. SHA-256: `bd407566c38e837c9a54763410e2221eea5600ed37a13e71340ef28d7778dc1f`. Feature prerelease: https://github.com/ibrahemahmedabdo1-ai/track-car/releases/tag/track-car-android-test-3f5b3c35a838a705e00ef398b0b4933011c9a3ee. The installer page points to this APK.
 - Latest web changes require a successful Vercel Preview build and live endpoint checks.
 - Physical-device install, GPS accuracy, command execution, reboot recovery and multi-device invitation behavior remain unverified until acceptance testing.
 - The feature APK is debug-signed. A production-signed release still requires the owner to create and securely back up a signing keystore and configure GitHub Actions secrets. Never share signing secrets in chat.
