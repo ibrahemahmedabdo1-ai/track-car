@@ -153,8 +153,9 @@ object DeviceApi {
                 @Suppress("MissingPermission")
                 val location = manager.getLastKnownLocation(provider)
                     ?: throw IllegalStateException("No recent location fix; waiting for the next GPS update")
+                if (System.currentTimeMillis() - location.time > 120_000L) throw IllegalStateException("The last GPS fix is older than two minutes; waiting for a fresh fix")
                 val speed = if (location.hasSpeed()) location.speed.toDouble() * 3.6 else null
-                sendLocation(context, location.latitude, location.longitude, location.accuracy, speed, callback)
+                sendLocation(context, location.latitude, location.longitude, location.accuracy, speed, location.time, callback)
             } catch (e: Exception) {
                 callback(false, e.message ?: "Location sync failed")
             }
@@ -181,10 +182,14 @@ object DeviceApi {
         longitude: Double,
         accuracy: Float,
         speedKmh: Double?,
+        recordedAtMs: Long = System.currentTimeMillis(),
         callback: (Boolean, String) -> Unit = { _, _ -> }
     ) {
         val prefs = context.getSharedPreferences("trackcar_agent", Context.MODE_PRIVATE)
-        if (deviceTokenOrNull(context) == null) return
+        if (deviceTokenOrNull(context) == null) {
+            callback(false, "Device is not enrolled")
+            return
+        }
         val point = JSONObject().apply {
             put("latitude", latitude)
             put("longitude", longitude)
@@ -192,28 +197,55 @@ object DeviceApi {
             if (speedKmh != null) put("speed_kmh", speedKmh)
             val formatter = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
             formatter.timeZone = TimeZone.getTimeZone("UTC")
-            put("recorded_at", formatter.format(Date()))
+            put("recorded_at", formatter.format(Date(recordedAtMs)))
         }
         Thread {
             synchronized(locationQueueLock) {
-                val points = try {
-                    val pending = prefs.getString("pending_locations", null)
-                    if (pending.isNullOrBlank()) JSONArray() else JSONArray(pending)
-                } catch (_: Exception) { JSONArray() }
+                val points = readPendingLocations(prefs)
                 points.put(point)
                 while (points.length() > 100) points.remove(0)
-                try {
-                    request("/api/device/locations", "POST", deviceToken(context),
-                        JSONObject().put("locations", points))
-                    prefs.edit().remove("pending_locations").apply()
-                    heartbeat(context)
-                    callback(true, "Location uploaded.")
-                } catch (e: Exception) {
-                    prefs.edit().putString("pending_locations", points.toString()).apply()
-                    callback(false, e.message ?: "Location queued for retry.")
-                }
+                prefs.edit().putString("pending_locations", points.toString()).apply()
+                uploadPendingLocationsLocked(context, prefs, callback)
             }
         }.start()
+    }
+
+    fun flushPendingLocations(context: Context, callback: (Boolean, String) -> Unit = { _, _ -> }) {
+        val prefs = context.getSharedPreferences("trackcar_agent", Context.MODE_PRIVATE)
+        if (deviceTokenOrNull(context) == null) return
+        Thread {
+            synchronized(locationQueueLock) {
+                uploadPendingLocationsLocked(context, prefs, callback)
+            }
+        }.start()
+    }
+
+    private fun readPendingLocations(prefs: android.content.SharedPreferences): JSONArray =
+        try {
+            val pending = prefs.getString("pending_locations", null)
+            if (pending.isNullOrBlank()) JSONArray() else JSONArray(pending)
+        } catch (_: Exception) { JSONArray() }
+
+    private fun uploadPendingLocationsLocked(
+        context: Context,
+        prefs: android.content.SharedPreferences,
+        callback: (Boolean, String) -> Unit
+    ) {
+        val points = readPendingLocations(prefs)
+        if (points.length() == 0) {
+            callback(true, "No queued location samples.")
+            return
+        }
+        try {
+            request("/api/device/locations", "POST", deviceToken(context),
+                JSONObject().put("locations", points))
+            prefs.edit().remove("pending_locations").apply()
+            heartbeat(context)
+            callback(true, "Location samples uploaded.")
+        } catch (e: Exception) {
+            prefs.edit().putString("pending_locations", points.toString()).apply()
+            callback(false, e.message ?: "Location queued for retry.")
+        }
     }
 
     private fun deviceToken(context: Context): String =
