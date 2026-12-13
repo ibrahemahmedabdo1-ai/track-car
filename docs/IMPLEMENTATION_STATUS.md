@@ -113,18 +113,19 @@ The following work is on `feat/autonomous-enrollment-v1` only. It is not merged 
 - The user gives one explicit in-app location-sharing approval before Android permission prompts. Tracking remains visible and stoppable.
 - Background restart settings can restart the foreground service after the user returns from Android settings.
 - Heartbeat runs periodically even when no fresh GPS fix is available.
-- GPS queue upload is serialized to avoid concurrent sends and duplicate re-queuing of the current point.
+- GPS queue upload is serialized to avoid concurrent sends and duplicate re-queuing of the current point. The queue is flushed periodically even if the vehicle is stationary, and the original GPS fix timestamp is retained.
 
 ### Device commands
 - The Agent polls authenticated commands while its visible tracking service is active.
 - The server retries unacknowledged delivered commands after 90 seconds and records delivery attempts.
 - Implemented commands: `request_location_sync` and `request_diagnostics`.
 - The Admin Console can queue both commands and displays the last 100 command results, states and delivery attempts.
+- The Admin Console now registers fleet vehicles (plate, label, driver) and assigns/unassigns active vehicles to enrolled devices with audit events.
 - Unsupported `refresh_config`, remote support, shell, arbitrary commands and hidden control are not exposed by the Admin API.
-- Additive migration `0002_device_command_delivery.sql` was applied to the isolated Neon development branch only. Production schema was not changed.
+- Additive migrations `0002_device_command_delivery.sql` and `0003_reusable_pairing_invites.sql` were applied to the isolated Neon development branch only. The preview API confirmed an unlimited invitation with null expiry and null max-use. Production schema was not changed.
 
 ### Current validation limits
-- GitHub Actions Android build run 49170838570 completed successfully for unified APK 0.3.1 (versionCode 4). APK asset size: 9,556,013 bytes. SHA-256: `bd407566c38e837c9a54763410e2221eea5600ed37a13e71340ef28d7778dc1f`. Feature prerelease: https://github.com/ibrahemahmedabdo1-ai/track-car/releases/tag/track-car-android-test-3f5b3c35a838a705e00ef398b0b4933011c9a3ee. The installer page points to this APK.
+- GitHub Actions Android build run 49171188618 completed successfully for unified APK 0.3.2 (versionCode 5). APK asset size: 9,557,355 bytes. SHA-256: `259874b8b22555dd3c3c65481ba726584b81165244ea2b409da4f779481973d6`. Feature prerelease: https://github.com/ibrahemahmedabdo1-ai/track-car/releases/tag/track-car-android-test-5f767cba36b7fe1fe6a658678a1c315b319e46f5. The installer page points to this APK.
 - Latest web changes require a successful Vercel Preview build and live endpoint checks.
 - Physical-device install, GPS accuracy, command execution, reboot recovery and multi-device invitation behavior remain unverified until acceptance testing.
 - The feature APK is debug-signed. A production-signed release still requires the owner to create and securely back up a signing keystore and configure GitHub Actions secrets. Never share signing secrets in chat.
