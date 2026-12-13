@@ -39,22 +39,33 @@ class MainActivity : ComponentActivity() {
         if (grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
             grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true ||
             Build.VERSION.SDK_INT < 23
-        ) enrollPendingDevice()
+        ) continueEnrollmentAfterForegroundPermission()
         else statusCallback?.invoke("Location permission is required to enroll this vehicle.")
     }
 
     private val backgroundPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        getSharedPreferences("trackcar_agent", MODE_PRIVATE).edit().putBoolean("auto_start", granted).apply()
-        statusCallback?.invoke(if (granted) "Automatic restart permission enabled." else "Background location permission was not granted.")
+        val prefs = getSharedPreferences("trackcar_agent", MODE_PRIVATE)
+        prefs.edit().putBoolean("auto_start", granted).apply()
+        if (prefs.getBoolean("pending_enrollment_after_background", false)) {
+            prefs.edit().putBoolean("pending_enrollment_after_background", false).apply()
+            if (granted) enrollPendingDevice()
+            else statusCallback?.invoke("Background location was not enabled. Enrollment is paused; you can retry after enabling it in Android settings.")
+        } else {
+            statusCallback?.invoke(if (granted) "Background location permission enabled." else "Background location permission was not granted.")
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val inviteToken = intent?.getStringExtra("install_invite_token")
+            ?: intent?.data?.lastPathSegment.orEmpty()
+        val isInviteLink = inviteToken.matches(Regex("[a-fA-F0-9]{64}"))
         setContent {
             AgentScreen(
-                initialPairingCode = intent?.getStringExtra("install_invite_token") ?: intent?.data?.lastPathSegment.orEmpty(),
+                initialPairingCode = inviteToken,
+                isInviteLink = isInviteLink,
                 onEnroll = { code, update ->
                     statusCallback = update
                     pendingPairingCode = code.trim()
@@ -78,6 +89,12 @@ class MainActivity : ComponentActivity() {
             val granted = checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED
             prefs.edit().putBoolean("pending_auto_start", false).putBoolean("auto_start", granted).apply()
         }
+        if (prefs.getBoolean("pending_enrollment_after_background", false) && Build.VERSION.SDK_INT >= 30) {
+            val granted = checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED
+            prefs.edit().putBoolean("pending_enrollment_after_background", false).apply()
+            if (granted) enrollPendingDevice()
+            else statusCallback?.invoke("Enable Allow all the time for Track Car in Android app permissions to finish vehicle enrollment.")
+        }
     }
 
     private fun requestTrackingPermissions() {
@@ -87,7 +104,25 @@ class MainActivity : ComponentActivity() {
         )
         if (Build.VERSION.SDK_INT >= 33) permissions += Manifest.permission.POST_NOTIFICATIONS
         if (Build.VERSION.SDK_INT >= 23) locationPermissionLauncher.launch(permissions.toTypedArray())
-        else enrollPendingDevice()
+        else continueEnrollmentAfterForegroundPermission()
+    }
+
+    private fun continueEnrollmentAfterForegroundPermission() {
+        if (Build.VERSION.SDK_INT >= 29 &&
+            checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) != PackageManager.PERMISSION_GRANTED
+        ) {
+            getSharedPreferences("trackcar_agent", MODE_PRIVATE).edit()
+                .putBoolean("pending_enrollment_after_background", true)
+                .apply()
+            if (Build.VERSION.SDK_INT >= 30) {
+                statusCallback?.invoke("Allow all-the-time location in Android settings to enable vehicle tracking while the app is in the background.")
+                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + packageName)))
+            } else {
+                backgroundPermissionLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+            }
+            return
+        }
+        enrollPendingDevice()
     }
 
     private fun enrollPendingDevice() {
@@ -97,8 +132,8 @@ class MainActivity : ComponentActivity() {
                 statusCallback?.invoke(message)
                 if (success) {
                     getSharedPreferences("trackcar_agent", MODE_PRIVATE).edit().putBoolean("auto_start", true).apply()
-                    val intent = Intent(this, TrackingService::class.java)
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent) else startService(intent)
+                    val serviceIntent = Intent(this, TrackingService::class.java)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(serviceIntent) else startService(serviceIntent)
                 }
             }
         }
@@ -124,13 +159,14 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun AgentScreen(
     initialPairingCode: String = "",
+    isInviteLink: Boolean = false,
     onEnroll: (String, (String) -> Unit) -> Unit,
     onEnableAutoStart: () -> Unit,
     onStop: () -> Unit
 ) {
     var code by remember { mutableStateOf(initialPairingCode) }
     var consent by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf("Not enrolled. Request a pairing code from your fleet administrator.") }
+    var status by remember { mutableStateOf("Ready to validate the secure fleet invitation.") }
     MaterialTheme(colorScheme = androidx.compose.material3.darkColorScheme(primary = Color(0xFF38C7D8), background = Color(0xFF0B1424))) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF0B1424)) {
@@ -143,17 +179,20 @@ private fun AgentScreen(
                         style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Ltr))
                     TextField(
                         value = code,
-                        onValueChange = { code = it },
+                        onValueChange = { if (!isInviteLink) code = it },
+                        readOnly = isInviteLink,
                         label = {
-                            Text("Fleet pairing code",
-                                style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr))
+                            Text(
+                                if (isInviteLink) "Secure installation invitation" else "Fleet pairing code",
+                                style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr)
+                            )
                         },
                         singleLine = true
                     )
                     androidx.compose.foundation.layout.Row {
                         Checkbox(checked = consent, onCheckedChange = { consent = it })
                         Text(
-                            "I authorize this company vehicle device to share its location with the fleet administrator.",
+                            "I authorize this company vehicle device to share its location with the fleet administrator. Tracking remains visible and can be stopped in this app.",
                             color = Color(0xFFB7C7DA),
                             style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Ltr)
                         )
@@ -162,11 +201,11 @@ private fun AgentScreen(
                         if (consent) onEnroll(code) { status = it }
                         else status = "Please confirm the vehicle location notice first."
                     }) {
-                        Text("Enroll vehicle and start",
+                        Text("Approve and enroll vehicle",
                             style = MaterialTheme.typography.labelLarge.copy(textDirection = TextDirection.Ltr))
                     }
                     Button(onClick = onEnableAutoStart) {
-                        Text("Allow background restart",
+                        Text("Review background restart settings",
                             style = MaterialTheme.typography.labelLarge.copy(textDirection = TextDirection.Ltr))
                     }
                     Button(onClick = onStop) {
@@ -175,11 +214,11 @@ private fun AgentScreen(
                     }
                     Text(
                         status,
-                        color = if (status.contains("failed") || status.contains("required")) Color(0xFFFF9A9A) else Color(0xFF9BE4D1),
+                        color = if (status.contains("failed") || status.contains("required") || status.contains("Enable")) Color(0xFFFF9A9A) else Color(0xFF9BE4D1),
                         style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Ltr)
                     )
                     Text(
-                        "While tracking is active, Android displays a location-service notification. Some vehicle head units may restrict automatic restart.",
+                        "Android will ask for foreground and background location permissions. GPS collection runs as a visible foreground service with an ongoing notification.",
                         color = Color(0xFF8299B2),
                         style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr)
                     )
