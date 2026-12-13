@@ -23,6 +23,7 @@ class TrackingService : Service(), LocationListener {
     private val heartbeatPoll = object : Runnable {
         override fun run() {
             DeviceApi.heartbeat(this@TrackingService)
+            DeviceApi.flushPendingLocations(this@TrackingService)
             commandHandler.postDelayed(this, 60_000L)
         }
     }
@@ -120,7 +121,7 @@ class TrackingService : Service(), LocationListener {
             .putFloat("last_accuracy_m", location.accuracy)
             .apply()
         val speed = if (location.hasSpeed()) location.speed.toDouble() * 3.6 else null
-        DeviceApi.sendLocation(this, location.latitude, location.longitude, location.accuracy, speed)
+        DeviceApi.sendLocation(this, location.latitude, location.longitude, location.accuracy, speed, location.time)
         val accuracy = location.accuracy.toInt()
         val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         manager.notify(NOTIFICATION_ID, buildNotification("GPS active · accuracy about " + accuracy + "m"))
