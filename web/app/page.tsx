@@ -68,6 +68,15 @@ export default function Home() {
     catch (e) { setNotice(e instanceof Error ? e.message : "تعذر إلغاء الرابط"); }
     finally { setBusy(false); }
   }
+  async function sendCommand(device: Device, command: "request_location_sync" | "request_diagnostics") {
+    setBusy(true); setNotice("");
+    try {
+      const data = await api("/api/admin/devices/" + device.id + "/commands", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ command }) });
+      setNotice(command === "request_location_sync" ? "تم إرسال طلب تحديث الموقع. سيظهر عند اتصال التطبيق بالخادم." : "تم إرسال طلب فحص الجهاز. ستظهر النتيجة بعد استجابة التطبيق.");
+    } catch (e) { setNotice(e instanceof Error ? e.message : "تعذر إرسال الأمر"); }
+    finally { setBusy(false); }
+  }
+
   async function revokeDevice(device: Device) {
     if (!window.confirm("إلغاء اعتماد هذا الجهاز؟ سيتوقف قبول رمزه للاتصال، ولن يُحذف سجل الجهاز أو بياناته.")) return;
     setBusy(true);
@@ -121,7 +130,7 @@ export default function Home() {
         <td>{d.root_state === "possible" ? "مؤشر محتمل" : d.root_state === "not_detected" ? "غير مكتشف" : "غير معروف"}</td>
         <td>{fmt(d.last_seen_at)}</td>
         <td>{d.last_lat != null && d.last_lng != null ? <a className="link" target="_blank" rel="noreferrer" href={"https://maps.google.com/?q="+d.last_lat+","+d.last_lng}>فتح الخريطة</a> : "لا يوجد موقع"}</td>
-        <td><div className="actions"><button className="btn danger-btn mini" disabled={busy || d.connection_state==="revoked"} onClick={()=>revokeDevice(d)}>إلغاء اعتماد الجهاز</button></div></td>
+        <td><div className="actions"><button className="btn secondary mini" disabled={busy || d.connection_state==="revoked"} onClick={()=>sendCommand(d,"request_location_sync")}>تحديث الموقع</button><button className="btn secondary mini" disabled={busy || d.connection_state==="revoked"} onClick={()=>sendCommand(d,"request_diagnostics")}>فحص الجهاز</button><button className="btn danger-btn mini" disabled={busy || d.connection_state==="revoked"} onClick={()=>revokeDevice(d)}>إلغاء الاعتماد</button></div></td>
       </tr>)}</tbody></table></div>
       {loaded && visibleDevices.length === 0 && <p className="muted">لا توجد أجهزة مطابقة للبحث.</p>}
       <p className="muted small">إلغاء الاعتماد يمنع رمز الجهاز من الاتصال بالخادم مع الاحتفاظ بسجل الجهاز. لا تتضمن لوحة الإدارة تحكمًا خفيًا أو صلاحيات تتجاوز Android.</p>
