@@ -63,6 +63,23 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Publish feature-branch test APK
+        if: github.ref == 'refs/heads/feat/autonomous-enrollment-v1'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: track-car-android-test-${{ github.sha }}
+          name: Track Car Android - Feature Test ${{ github.sha }}
+          body: |
+            Feature-branch DEBUG APK for isolated testing only.
+            Not a production-signed release. Android will ask the user to confirm installation.
+            Location tracking requires explicit in-app consent and Android permissions.
+          files: |
+            release/TrackCar.apk
+            release/SHA256SUMS.txt
+          prerelease: true
+          make_latest: false
+          overwrite_files: true
+
       - name: Publish latest test APK
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
