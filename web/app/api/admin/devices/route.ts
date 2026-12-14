@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
        FROM public.devices d
        LEFT JOIN public.vehicles v ON v.id=d.vehicle_id
        ORDER BY d.last_seen_at DESC NULLS LAST,d.created_at DESC
-       LIMIT 500`
+`
     );
     return json({ devices: result.rows, refreshed_at: new Date().toISOString() });
   } catch (error) {
