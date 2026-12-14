@@ -131,3 +131,16 @@ The following work is on `feat/autonomous-enrollment-v1` only. It is not merged 
 - The feature APK is debug-signed. A production-signed release still requires the owner to create and securely back up a signing keystore and configure GitHub Actions secrets. Never share signing secrets in chat.
 - The QA invitation is a single-use, 24-hour invitation for controlled testing. A separately created Admin invitation is unlimited/reusable until revoked.
 - Do not merge, migrate, or deploy to Production until the acceptance checks pass and the owner approves.
+
+## Completion follow-up — 2026-12-14
+
+- Added a dedicated Arabic RTL device detail route at `/devices/[id]`, linked from every device row in Fleet Admin.
+- The device detail API returns only the selected device's metadata, capabilities, last 100 locations, last 100 events, last 100 commands, and consent history. Every query is scoped by that device UUID.
+- Added migration `0004_idempotent_device_enrollment.sql` to add a nullable per-installation identity and a unique partial index. Existing enrolled devices are preserved.
+- Updated the Android Agent to persist a random installation UUID and a cryptographically random device token before sending the enrollment request. Retries from the same app installation return the existing device record only when the saved token matches; a different token or revoked device is rejected.
+- Applied the additive `installation_id` column and unique partial index to Neon Preview branch `track-car-dev-bootstrap` only.
+- Unified APK version: 0.3.4 / versionCode 7. GitHub Actions run `49255735887`: SUCCESS. Release APK asset: 9,558,007 bytes; SHA-256: `038ee19ad58b1352b2664e8f3e0f8148f75c95331d4cae313a8cc7a5ef368ea6`.
+- Feature preview deployment for branch `feat/autonomous-enrollment-v1` is READY at https://track-car-platform-git-feat-autonomous-enrol-4cbe80-otpprovider.vercel.app.
+- A permanent preview QA invitation was created with `expires_at=NULL` and `max_uses=NULL`. It remains revocable. Physical-device multi-enrollment, GPS delivery, and duplicate retry acceptance tests are still pending.
+- The APK is DEBUG-signed. This is an internal preview test build, not a production-signed release.
+- Production database, Production deployment, and `main` remain unchanged. PR remains open and draft.
