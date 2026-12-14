@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.os.Build
 import android.os.PowerManager
+import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -18,6 +19,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import java.util.UUID
+import java.security.SecureRandom
 
 object DeviceApi {
     const val BASE_URL = "https://track-car-platform-git-feat-autonomous-enrol-4cbe80-otpprovider.vercel.app"
@@ -58,7 +61,7 @@ object DeviceApi {
             put("build_fingerprint", Build.FINGERPRINT ?: "")
             put("security_patch", if (Build.VERSION.SDK_INT >= 23) Build.VERSION.SECURITY_PATCH else "")
             put("cpu_abis", JSONArray(Build.SUPPORTED_ABIS.toList()))
-            put("agent_version", "0.3.3")
+            put("agent_version", "0.3.4")
             put("capabilities", capabilities)
             put("root_state", if (rootIndicators.isEmpty()) "not_detected" else "possible")
         }
@@ -67,21 +70,35 @@ object DeviceApi {
     fun enroll(context: Context, pairingCode: String, callback: (Boolean, String) -> Unit) {
         Thread {
             try {
+                val prefs = context.getSharedPreferences("trackcar_agent", Context.MODE_PRIVATE)
+                val installationId = prefs.getString("installation_id", null) ?: UUID.randomUUID().toString().also {
+                    if (!prefs.edit().putString("installation_id", it).commit()) throw IllegalStateException("Could not save installation identity")
+                }
+                val persistentToken = prefs.getString("pending_enrollment_token", null) ?: run {
+                    val bytes = ByteArray(32)
+                    SecureRandom().nextBytes(bytes)
+                    val generated = Base64.encodeToString(bytes, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
+                    if (!prefs.edit().putString("pending_enrollment_token", generated).commit()) throw IllegalStateException("Could not save device credential")
+                    generated
+                }
                 val info = collectDeviceInfo(context)
                 val body = JSONObject().apply {
                     put("pairing_code", pairingCode)
                     put("device_label", Build.MODEL ?: "Android vehicle device")
                     put("device_info", info)
                     put("location_consent", true)
+                    put("installation_id", installationId)
+                    put("device_token", persistentToken)
                 }
                 val response = request("/api/device/enroll", "POST", null, body)
                 val token = response.optString("device_token")
                 val deviceId = response.optString("device_id")
                 if (token.isBlank() || deviceId.isBlank()) throw IllegalStateException(response.optString("error", "Enrollment response incomplete"))
-                context.getSharedPreferences("trackcar_agent", Context.MODE_PRIVATE).edit()
+                prefs.edit()
                     .putString("device_token", token)
                     .putString("device_id", deviceId)
                     .putString("device_code", response.optString("device_code"))
+                    .remove("pending_enrollment_token")
                     .apply()
                 callback(true, "Vehicle enrolled. GPS sync is starting with the permissions reported by this device.")
             } catch (e: Exception) {
@@ -170,7 +187,7 @@ object DeviceApi {
                 val level = battery?.getIntExtra("level", -1) ?: -1
                 val scale = battery?.getIntExtra("scale", -1) ?: -1
                 val percent = if (level >= 0 && scale > 0) level * 100 / scale else -1
-                val body = JSONObject().put("battery_percent", percent).put("agent_version", "0.3.3")
+                val body = JSONObject().put("battery_percent", percent).put("agent_version", "0.3.4")
                 request("/api/device/heartbeat", "POST", token, body)
             } catch (_: Exception) { }
         }.start()
