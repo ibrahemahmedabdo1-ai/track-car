@@ -168,7 +168,7 @@ export default function Home() {
     </section>
 
     <section className="panel section">
-      <div className="section-head"><div><h2>الأجهزة والمركبات</h2><p className="muted small">حتى 500 جهاز، مع آخر موقع وبيانات النظام وحالة Root المبدئية.</p></div><span className="muted small">{visibleDevices.length} نتيجة</span></div>
+      <div className="section-head"><div><h2>الأجهزة والمركبات</h2><p className="muted small">كل الأجهزة المسجلة، مع آخر موقع وبيانات النظام وحالة Root المبدئية.</p></div><span className="muted small">{visibleDevices.length} نتيجة</span></div>
       <div className="filters"><input className="field search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="بحث بالاسم أو كود الجهاز أو اللوحة أو الموديل"/><select className="field filter" value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">كل الأجهزة</option><option value="online">متصل</option><option value="offline">غير متصل</option><option value="revoked">ملغي</option><option value="root">مؤشر Root محتمل</option></select></div>
       <div className="table-wrap"><table className="table devices"><thead><tr><th>الجهاز / السيارة</th><th>الاتصال</th><th>Android</th><th>Root</th><th>آخر ظهور</th><th>الموقع</th><th>إدارة الجهاز</th></tr></thead><tbody>{visibleDevices.map(d=><tr key={d.id}>
         <td><a className="link" href={"/devices/" + d.id}><b>{d.label}</b></a><div className="muted tiny">{d.manufacturer || "Android"} {d.model || ""} · {d.device_code}</div><div className="muted tiny">فتح ملف الجهاز</div><div className="muted tiny">{d.plate_number || "لم تُحدد لوحة"}</div></td>
