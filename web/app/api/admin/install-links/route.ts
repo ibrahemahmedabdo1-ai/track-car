@@ -3,8 +3,6 @@ import { db } from "@/lib/db";
 import { adminAuthorized, json, randomToken, sha256 } from "@/lib/security";
 export const runtime = "nodejs";
 
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://track-car-platform-git-main-otpprovider.vercel.app";
-
 export async function GET(req: NextRequest) {
   if (!adminAuthorized(req)) return json({ error: "Unauthorized" }, 401);
   try {
@@ -41,7 +39,7 @@ export async function POST(req: NextRequest) {
     );
     return json({
       invite_id: result.rows[0].id,
-      install_url: APP_URL + "/install/" + token,
+      install_url: new URL("/install/" + token, req.nextUrl.origin).toString(),
       expires_at: null,
       max_uses: null,
       multi_device: true,
